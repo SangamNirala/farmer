@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 
 # Test Configuration
-BASE_URL = "https://krishisahayak.preview.emergentagent.com/api"
+BASE_URL = "https://multi-turn-chat.preview.emergentagent.com/api"
 TIMEOUT = 30
 
 class KrishiBackendTester:

@@ -285,7 +285,7 @@ from fastapi import UploadFile, File, Form
 
 ### **Test Malayalam Text:**
 ```bash
-curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/text" \
+curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/test/gemini/text" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "എന്റെ വാഴയിലെ ഇല പുള്ളി രോഗത്തിന് ഏത് കീടനാശിനിയാണ് നല്ലത്?",
@@ -295,7 +295,7 @@ curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/te
 
 ### **Test English Text:**
 ```bash
-curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/text" \
+curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/test/gemini/text" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "What are the best organic fertilizers for pepper plants in Kerala?",
@@ -305,21 +305,21 @@ curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/te
 
 ### **Test Vision:**
 ```bash
-curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/vision" \
+curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/test/gemini/vision" \
   -F "image=@/path/to/crop_image.jpg" \
   -F "prompt=ഈ ചെടി ചിത്രം വിശകലനം ചെയ്ത് രോഗങ്ങൾ കണ്ടെത്തുക"
 ```
 
 ### **Test Audio:**
 ```bash
-curl -X POST "https://krishisahayak.preview.emergentagent.com/api/test/gemini/audio" \
+curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/test/gemini/audio" \
   -F "audio=@/path/to/malayalam_query.wav" \
   -F "prompt=Transcribe this Malayalam audio and answer the farming question"
 ```
 
 ### **Get All Results:**
 ```bash
-curl -X GET "https://krishisahayak.preview.emergentagent.com/api/test/gemini/results"
+curl -X GET "https://multi-turn-chat.preview.emergentagent.com/api/test/gemini/results"
 ```
 
 ---
