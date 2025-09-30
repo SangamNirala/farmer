@@ -1819,6 +1819,556 @@ async def clear_analytics_cache():
         raise HTTPException(status_code=500, detail=f"Failed to clear cache: {str(e)}")
 
 
+# ============================================
+# PHASE 9: KNOWLEDGE BASE MANAGEMENT SYSTEM
+# ============================================
+
+# Knowledge Base Models
+class KnowledgeBaseEntry(BaseModel):
+    entry_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    category: str  # "pest", "disease", "fertilizer", "irrigation", "general"
+    crop: str  # "Coconut", "Rubber", "Pepper", "Banana", "Rice", "Vegetables"
+    topic: str  # e.g., "Red Palm Weevil"
+    malayalam_name: Optional[str] = None  # e.g., "ചെങ്കണ്ണൻ"
+    symptoms: List[str] = []
+    treatments: Dict[str, List[str]] = Field(default_factory=dict)  # {"organic": [...], "chemical": [...]}
+    cost_range: Optional[str] = None  # e.g., "₹200-500"
+    season_specific: Dict[str, str] = Field(default_factory=dict)  # {"monsoon": "advice", "summer": "advice"}
+    district_specific: Dict[str, str] = Field(default_factory=dict)  # {"Wayanad": "specific advice"}
+    expert_verified: bool = False
+    created_by: Optional[str] = "system"
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    version: int = 1
+    status: str = "draft"  # "draft", "approved", "archived"
+
+class KnowledgeEntryCreate(BaseModel):
+    category: str
+    crop: str
+    topic: str
+    malayalam_name: Optional[str] = None
+    symptoms: List[str] = []
+    treatments: Dict[str, List[str]] = Field(default_factory=dict)
+    cost_range: Optional[str] = None
+    season_specific: Dict[str, str] = Field(default_factory=dict)
+    district_specific: Dict[str, str] = Field(default_factory=dict)
+    created_by: Optional[str] = "expert"
+    status: str = "draft"
+
+class KnowledgeEntryUpdate(BaseModel):
+    category: Optional[str] = None
+    crop: Optional[str] = None
+    topic: Optional[str] = None
+    malayalam_name: Optional[str] = None
+    symptoms: Optional[List[str]] = None
+    treatments: Optional[Dict[str, List[str]]] = None
+    cost_range: Optional[str] = None
+    season_specific: Optional[Dict[str, str]] = None
+    district_specific: Optional[Dict[str, str]] = None
+    status: Optional[str] = None
+
+class ExpertReview(BaseModel):
+    review_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    query_id: str
+    original_query: str
+    ai_response: str
+    expert_response: str
+    expert_id: Optional[str] = "expert"
+    expert_name: Optional[str] = "Agricultural Expert"
+    rating_given: int  # 1-5
+    improvements_suggested: List[str] = []
+    approved_for_knowledge_base: bool = False
+    reviewed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    status: str = "pending"  # "pending", "approved", "rejected"
+
+class ExpertReviewCreate(BaseModel):
+    query_id: str
+    expert_response: str
+    expert_id: Optional[str] = "expert"
+    expert_name: Optional[str] = "Agricultural Expert"
+    rating_given: int
+    improvements_suggested: List[str] = []
+    approved_for_knowledge_base: bool = False
+
+class KnowledgeVersion(BaseModel):
+    version_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    entry_id: str
+    version_number: int
+    changes: str
+    changed_by: Optional[str] = "expert"
+    changed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    previous_data: Dict[str, Any]
+
+
+# ============================================
+# KNOWLEDGE BASE CRUD ENDPOINTS
+# ============================================
+
+@api_router.get("/knowledge/entries")
+async def get_knowledge_entries(
+    category: Optional[str] = None,
+    crop: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 20,
+    offset: int = 0
+):
+    """
+    Get all knowledge base entries with optional filters.
+    
+    Query Parameters:
+    - category: Filter by category (pest, disease, fertilizer, irrigation, general)
+    - crop: Filter by crop name
+    - status: Filter by status (draft, approved, archived)
+    - limit: Number of entries to return (default: 20)
+    - offset: Number of entries to skip (default: 0)
+    
+    Returns: List of knowledge entries
+    """
+    try:
+        query = {}
+        if category:
+            query["category"] = category
+        if crop:
+            query["crop"] = crop
+        if status:
+            query["status"] = status
+        else:
+            # By default, don't show archived entries
+            query["status"] = {"$ne": "archived"}
+        
+        entries = await db.knowledge_base.find(query).sort("updated_at", -1).skip(offset).limit(limit).to_list(limit)
+        total_count = await db.knowledge_base.count_documents(query)
+        
+        # Convert to response format
+        for entry in entries:
+            entry["_id"] = str(entry["_id"])
+        
+        return {
+            "entries": entries,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset
+        }
+    except Exception as e:
+        logger.error(f"Error fetching knowledge entries: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch entries: {str(e)}")
+
+
+@api_router.get("/knowledge/entry/{entry_id}")
+async def get_knowledge_entry(entry_id: str):
+    """
+    Get a single knowledge base entry by ID.
+    
+    Path Parameters:
+    - entry_id: The unique ID of the knowledge entry
+    
+    Returns: Knowledge entry details
+    """
+    try:
+        entry = await db.knowledge_base.find_one({"entry_id": entry_id})
+        if not entry:
+            raise HTTPException(status_code=404, detail="Knowledge entry not found")
+        
+        entry["_id"] = str(entry["_id"])
+        return entry
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching knowledge entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch entry: {str(e)}")
+
+
+@api_router.post("/knowledge/entry")
+async def create_knowledge_entry(entry: KnowledgeEntryCreate):
+    """
+    Create a new knowledge base entry.
+    
+    Request Body: KnowledgeEntryCreate
+    
+    Returns: Created knowledge entry with entry_id
+    """
+    try:
+        # Create entry object
+        entry_data = entry.dict()
+        entry_obj = KnowledgeBaseEntry(**entry_data)
+        
+        # Insert into database
+        await db.knowledge_base.insert_one(entry_obj.dict())
+        
+        return {
+            "message": "Knowledge entry created successfully",
+            "entry_id": entry_obj.entry_id,
+            "entry": entry_obj.dict()
+        }
+    except Exception as e:
+        logger.error(f"Error creating knowledge entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create entry: {str(e)}")
+
+
+@api_router.put("/knowledge/entry/{entry_id}")
+async def update_knowledge_entry(entry_id: str, update_data: KnowledgeEntryUpdate, changes: Optional[str] = "Updated entry"):
+    """
+    Update an existing knowledge base entry.
+    Creates a version snapshot before updating.
+    
+    Path Parameters:
+    - entry_id: The unique ID of the knowledge entry
+    
+    Request Body: KnowledgeEntryUpdate
+    
+    Query Parameters:
+    - changes: Description of changes made (optional)
+    
+    Returns: Updated knowledge entry
+    """
+    try:
+        # Get existing entry
+        existing_entry = await db.knowledge_base.find_one({"entry_id": entry_id})
+        if not existing_entry:
+            raise HTTPException(status_code=404, detail="Knowledge entry not found")
+        
+        # Create version snapshot
+        version_data = KnowledgeVersion(
+            entry_id=entry_id,
+            version_number=existing_entry.get("version", 1),
+            changes=changes,
+            changed_by=update_data.dict().get("updated_by", "expert"),
+            previous_data={k: v for k, v in existing_entry.items() if k != "_id"}
+        )
+        await db.knowledge_versions.insert_one(version_data.dict())
+        
+        # Update entry
+        update_fields = {k: v for k, v in update_data.dict().items() if v is not None}
+        update_fields["updated_at"] = datetime.now(timezone.utc)
+        update_fields["version"] = existing_entry.get("version", 1) + 1
+        
+        await db.knowledge_base.update_one(
+            {"entry_id": entry_id},
+            {"$set": update_fields}
+        )
+        
+        # Get updated entry
+        updated_entry = await db.knowledge_base.find_one({"entry_id": entry_id})
+        updated_entry["_id"] = str(updated_entry["_id"])
+        
+        return {
+            "message": "Knowledge entry updated successfully",
+            "entry": updated_entry,
+            "version": update_fields["version"]
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating knowledge entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update entry: {str(e)}")
+
+
+@api_router.delete("/knowledge/entry/{entry_id}")
+async def delete_knowledge_entry(entry_id: str):
+    """
+    Soft delete (archive) a knowledge base entry.
+    
+    Path Parameters:
+    - entry_id: The unique ID of the knowledge entry
+    
+    Returns: Success message
+    """
+    try:
+        # Check if entry exists
+        entry = await db.knowledge_base.find_one({"entry_id": entry_id})
+        if not entry:
+            raise HTTPException(status_code=404, detail="Knowledge entry not found")
+        
+        # Soft delete by setting status to archived
+        await db.knowledge_base.update_one(
+            {"entry_id": entry_id},
+            {"$set": {"status": "archived", "updated_at": datetime.now(timezone.utc)}}
+        )
+        
+        return {
+            "message": "Knowledge entry archived successfully",
+            "entry_id": entry_id
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error archiving knowledge entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to archive entry: {str(e)}")
+
+
+@api_router.get("/knowledge/versions/{entry_id}")
+async def get_knowledge_versions(entry_id: str):
+    """
+    Get version history for a knowledge base entry.
+    
+    Path Parameters:
+    - entry_id: The unique ID of the knowledge entry
+    
+    Returns: List of versions with changes
+    """
+    try:
+        versions = await db.knowledge_versions.find({"entry_id": entry_id}).sort("changed_at", -1).to_list(100)
+        
+        for version in versions:
+            version["_id"] = str(version["_id"])
+        
+        return {
+            "entry_id": entry_id,
+            "versions": versions,
+            "total_versions": len(versions)
+        }
+    except Exception as e:
+        logger.error(f"Error fetching versions: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch versions: {str(e)}")
+
+
+# ============================================
+# EXPERT REVIEW QUEUE ENDPOINTS
+# ============================================
+
+@api_router.get("/knowledge/review-queue")
+async def get_review_queue(
+    status: str = "pending",
+    rating_threshold: int = 3,
+    limit: int = 20,
+    offset: int = 0
+):
+    """
+    Get queries that need expert review.
+    Returns low-rated queries that don't have expert reviews yet.
+    
+    Query Parameters:
+    - status: Filter by review status (default: pending)
+    - rating_threshold: Maximum rating to consider (default: 3)
+    - limit: Number of queries to return (default: 20)
+    - offset: Number to skip (default: 0)
+    
+    Returns: List of queries needing review
+    """
+    try:
+        # Find queries with low ratings
+        query_filter = {
+            "feedback.rating": {"$lte": rating_threshold, "$exists": True}
+        }
+        
+        queries = await db.queries.find(query_filter).sort("timestamp", -1).skip(offset).limit(limit).to_list(limit)
+        
+        # For each query, check if it already has an expert review
+        review_queue = []
+        for query in queries:
+            query["_id"] = str(query["_id"])
+            
+            # Check if expert review exists
+            existing_review = await db.expert_reviews.find_one({"query_id": query["query_id"]})
+            
+            if not existing_review:
+                review_queue.append({
+                    "query_id": query["query_id"],
+                    "query": query["query"],
+                    "response": query["response"],
+                    "language": query["language"],
+                    "rating": query.get("feedback", {}).get("rating", 0),
+                    "feedback_comment": query.get("feedback", {}).get("comment", ""),
+                    "context": query.get("context", {}),
+                    "timestamp": query["timestamp"],
+                    "has_expert_review": False
+                })
+            else:
+                # Include queries with pending reviews
+                if status == "all" or existing_review.get("status") == status:
+                    review_queue.append({
+                        "query_id": query["query_id"],
+                        "query": query["query"],
+                        "response": query["response"],
+                        "language": query["language"],
+                        "rating": query.get("feedback", {}).get("rating", 0),
+                        "feedback_comment": query.get("feedback", {}).get("comment", ""),
+                        "context": query.get("context", {}),
+                        "timestamp": query["timestamp"],
+                        "has_expert_review": True,
+                        "review_status": existing_review.get("status", "pending")
+                    })
+        
+        total_count = len(review_queue)
+        
+        return {
+            "queue": review_queue,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset
+        }
+    except Exception as e:
+        logger.error(f"Error fetching review queue: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch review queue: {str(e)}")
+
+
+@api_router.post("/knowledge/expert-response")
+async def submit_expert_review(review: ExpertReviewCreate):
+    """
+    Submit an expert review for a query.
+    
+    Request Body: ExpertReviewCreate
+    
+    Returns: Created expert review
+    """
+    try:
+        # Get the original query
+        query = await db.queries.find_one({"query_id": review.query_id})
+        if not query:
+            raise HTTPException(status_code=404, detail="Query not found")
+        
+        # Create expert review object
+        review_data = review.dict()
+        review_data["original_query"] = query["query"]
+        review_data["ai_response"] = query["response"]
+        
+        expert_review = ExpertReview(**review_data)
+        
+        # Insert into database
+        await db.expert_reviews.insert_one(expert_review.dict())
+        
+        return {
+            "message": "Expert review submitted successfully",
+            "review_id": expert_review.review_id,
+            "review": expert_review.dict()
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error submitting expert review: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to submit review: {str(e)}")
+
+
+@api_router.put("/knowledge/approve-review/{review_id}")
+async def approve_expert_review(review_id: str, approved: bool = True):
+    """
+    Approve or reject an expert review.
+    
+    Path Parameters:
+    - review_id: The unique ID of the expert review
+    
+    Query Parameters:
+    - approved: Whether to approve (true) or reject (false) the review
+    
+    Returns: Updated review status
+    """
+    try:
+        # Check if review exists
+        review = await db.expert_reviews.find_one({"review_id": review_id})
+        if not review:
+            raise HTTPException(status_code=404, detail="Expert review not found")
+        
+        # Update status
+        new_status = "approved" if approved else "rejected"
+        await db.expert_reviews.update_one(
+            {"review_id": review_id},
+            {"$set": {"status": new_status}}
+        )
+        
+        return {
+            "message": f"Expert review {new_status} successfully",
+            "review_id": review_id,
+            "status": new_status
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error approving review: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to approve review: {str(e)}")
+
+
+@api_router.get("/knowledge/my-reviews")
+async def get_my_reviews(
+    expert_id: Optional[str] = "expert",
+    status: Optional[str] = None,
+    limit: int = 20,
+    offset: int = 0
+):
+    """
+    Get reviews submitted by a specific expert.
+    
+    Query Parameters:
+    - expert_id: ID of the expert (default: "expert")
+    - status: Filter by status (pending, approved, rejected)
+    - limit: Number of reviews to return (default: 20)
+    - offset: Number to skip (default: 0)
+    
+    Returns: List of expert's reviews
+    """
+    try:
+        query = {"expert_id": expert_id}
+        if status:
+            query["status"] = status
+        
+        reviews = await db.expert_reviews.find(query).sort("reviewed_at", -1).skip(offset).limit(limit).to_list(limit)
+        total_count = await db.expert_reviews.count_documents(query)
+        
+        for review in reviews:
+            review["_id"] = str(review["_id"])
+        
+        return {
+            "reviews": reviews,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset
+        }
+    except Exception as e:
+        logger.error(f"Error fetching expert reviews: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch reviews: {str(e)}")
+
+
+# ============================================
+# SEARCH & FILTER ENDPOINT
+# ============================================
+
+@api_router.get("/knowledge/search")
+async def search_knowledge_base(
+    q: str,
+    crop: Optional[str] = None,
+    category: Optional[str] = None,
+    limit: int = 20
+):
+    """
+    Search knowledge base entries.
+    
+    Query Parameters:
+    - q: Search query (searches in topic, symptoms, treatments)
+    - crop: Filter by crop
+    - category: Filter by category
+    - limit: Number of results (default: 20)
+    
+    Returns: List of matching knowledge entries
+    """
+    try:
+        # Build search query
+        search_filter = {
+            "$or": [
+                {"topic": {"$regex": q, "$options": "i"}},
+                {"malayalam_name": {"$regex": q, "$options": "i"}},
+                {"symptoms": {"$regex": q, "$options": "i"}},
+            ],
+            "status": {"$ne": "archived"}
+        }
+        
+        if crop:
+            search_filter["crop"] = crop
+        if category:
+            search_filter["category"] = category
+        
+        results = await db.knowledge_base.find(search_filter).limit(limit).to_list(limit)
+        
+        for result in results:
+            result["_id"] = str(result["_id"])
+        
+        return {
+            "query": q,
+            "results": results,
+            "count": len(results)
+        }
+    except Exception as e:
+        logger.error(f"Error searching knowledge base: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to search: {str(e)}")
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
