@@ -105,11 +105,21 @@ function App() {
     if (!query.trim()) return;
     
     setLoading(true);
-    setResponse(null);
+    
+    // Add user message to conversation immediately
+    const userMessage = {
+      role: 'user',
+      content: query,
+      timestamp: new Date().toISOString(),
+      query_type: 'text'
+    };
+    setConversationMessages(prev => [...prev, userMessage]);
+    const currentQuery = query;
+    setQuery('');
     
     try {
-      const res = await axios.post(`${API_URL}/api/query/ask`, {
-        query,
+      const res = await axios.post(`${API_URL}/api/conversation/ask?session_id=${sessionId}`, {
+        query: currentQuery,
         language,
         context: {
           location: location || null,
@@ -118,11 +128,26 @@ function App() {
         }
       });
       
+      // Add assistant response to conversation
+      const assistantMessage = {
+        role: 'assistant',
+        content: res.data.response,
+        timestamp: new Date().toISOString(),
+        query_type: 'text',
+        query_id: res.data.query_id
+      };
+      setConversationMessages(prev => [...prev, assistantMessage]);
       setResponse(res.data);
-      setQuery('');
       fetchHistory();
     } catch (error) {
       console.error('Error:', error);
+      const errorMessage = {
+        role: 'assistant',
+        content: 'Failed to get response. Please try again.',
+        timestamp: new Date().toISOString(),
+        error: true
+      };
+      setConversationMessages(prev => [...prev, errorMessage]);
       setResponse({ error: 'Failed to get response. Please try again.' });
     } finally {
       setLoading(false);
