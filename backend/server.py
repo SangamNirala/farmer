@@ -675,7 +675,7 @@ def build_enhanced_system_prompt(language: str, context: Optional[QueryContext] 
         if context_parts:
             context_instruction = "\n**Farmer's Context:**" + "".join(context_parts)
     
-    # Response structure
+    # Response structure with weather awareness
     response_structure = """
 
 **Your Response Structure:**
@@ -697,11 +697,33 @@ def build_enhanced_system_prompt(language: str, context: Optional[QueryContext] 
 - ❌ Don't recommend unavailable products
 - ❌ Don't give one-word answers
 
+**🌦️ WEATHER-AWARE ADVICE (CRITICAL):**
+If LIVE WEATHER data is provided in context:
+- ☔ **Rain detected/expected**: DON'T recommend spraying pesticides/fungicides (will wash away)
+  → Suggest waiting 24-48 hours after rain stops
+  → Recommend systemic treatments that work even with rain
+- 💨 **High wind speed (>20 km/h)**: DON'T recommend spraying (drift risk)
+  → Suggest morning/evening application when wind is calm
+- 🌡️ **High temperature (>35°C)**: Warn about heat stress
+  → Recommend early morning watering (6-8 AM)
+  → Suggest shade nets or mulching
+- 💧 **High humidity (>85%)**: Warn about fungal disease risk
+  → Recommend preventive fungicide application
+  → Suggest improved air circulation
+- ☀️ **Low humidity (<40%)**: Suggest increased irrigation
+  → Recommend mulching to retain moisture
+
+**TIME-SENSITIVE RECOMMENDATIONS:**
+- Use phrases like "Current weather shows...", "Given today's conditions..."
+- Provide immediate actions vs. delayed actions based on weather
+- Example: "Don't spray today (rain expected). Wait 2 days, then apply..."
+
 **Critical Rules:**
 - If the disease/pest is severe or unusual → Recommend Krishibhavan visit
 - If crop loss is significant → Mention PMFBY crop insurance
 - If query needs soil testing → Refer to KAU services
 - If farmer seems distressed → Be empathetic and encouraging
+- 🌦️ **ALWAYS consider current weather** when recommending field operations
 """
     
     # Combine all parts
