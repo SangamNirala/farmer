@@ -1522,7 +1522,7 @@ async def get_weather_forecast(district: str, days: int = 7):
         if not normalized_district:
             raise HTTPException(
                 status_code=404,
-                detail=f"District '{district}' not found. Supported districts: {', '.join(list(weather_service.KERALA_DISTRICTS.keys())[:5])}..."
+                detail=f"District '{district}' not found. Supported districts: {', '.join(list(KERALA_DISTRICTS.keys())[:5])}..."
             )
         
         forecast = await weather_service.get_forecast(district, days)
