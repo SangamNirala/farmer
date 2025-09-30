@@ -481,36 +481,286 @@ class EscalationResponse(BaseModel):
     created_at: datetime
 
 
-# Helper function to get Gemini chat instance
+# ============================================
+# PHASE 4: ENHANCED AI INTELLIGENCE LAYER
+# ============================================
+
+# Kerala Agriculture Knowledge Base
+KERALA_CROPS_KNOWLEDGE = {
+    "Coconut": {
+        "malayalam": "തെങ്ങ്",
+        "season": "Year-round",
+        "common_pests": ["Rhinoceros beetle (ആനപ്പേൻ)", "Red palm weevil (ചെങ്കണ്ണൻ)", "Coreid bug (തേങ്ങാക്കാളൻ)"],
+        "diseases": ["Leaf rot", "Bud rot", "Stem bleeding"],
+        "water_needs": "20-50L/week in summer, 10-20L in monsoon",
+        "fertilizer": "N:P:K = 1:0.5:2 ratio, 1.3kg per palm per year"
+    },
+    "Rubber": {
+        "malayalam": "റബ്ബർ",
+        "season": "Monsoon planting",
+        "common_pests": ["Pink disease", "Leaf fall disease", "Root disease"],
+        "diseases": ["Powdery mildew", "Abnormal leaf fall", "Black stripe"],
+        "water_needs": "Well-distributed rainfall 2000-3000mm",
+        "fertilizer": "NPK 20:5:5 for young plants"
+    },
+    "Pepper": {
+        "malayalam": "കുരുമുളക്",
+        "season": "June-July planting",
+        "common_pests": ["Pollu beetle (പൊള്ളൻ)", "Scale insects", "Nematodes"],
+        "diseases": ["Foot rot (പാദരോഗം)", "Leaf spot", "Anthracnose"],
+        "water_needs": "Regular watering in summer, avoid waterlogging",
+        "fertilizer": "Organic compost + NPK (50:50:100g per vine)"
+    },
+    "Banana": {
+        "malayalam": "വാഴ",
+        "season": "Year-round, best in Feb-Mar",
+        "common_pests": ["Banana aphid", "Pseudostem weevil", "Rhizome weevil"],
+        "diseases": ["Panama disease (വാട്ടം രോഗം)", "Sigatoka (ഇല പുള്ളി)", "Bunchy top"],
+        "water_needs": "Daily in summer, 25-30L per plant",
+        "fertilizer": "NPK 200:100:300g per plant in 3 splits"
+    },
+    "Rice": {
+        "malayalam": "നെല്ല്",
+        "season": "Virippu (April-May), Mundakan (Sep-Oct), Punja (Dec-Jan)",
+        "common_pests": ["Stem borer", "Brown plant hopper", "Leaf folder"],
+        "diseases": ["Blast disease", "Sheath blight", "Bacterial leaf blight"],
+        "water_needs": "Standing water 5-7cm during growth",
+        "fertilizer": "NPK 90:45:45 kg/ha in 3 splits"
+    },
+    "Vegetables": {
+        "malayalam": "പച്ചക്കറികൾ",
+        "season": "Varies by crop",
+        "common_pests": ["Fruit fly", "Aphids", "Whitefly", "Caterpillars"],
+        "diseases": ["Powdery mildew", "Downy mildew", "Bacterial wilt"],
+        "water_needs": "Regular watering, mulching recommended",
+        "fertilizer": "Organic compost preferred, NPK as per crop"
+    }
+}
+
+GOVERNMENT_SCHEMES = {
+    "PMFBY": {
+        "name": "Pradhan Mantri Fasal Bima Yojana",
+        "malayalam": "പ്രധാനമന്ത്രി ഫസൽ ബീമാ യോജന",
+        "description": "Crop insurance scheme covering yield losses",
+        "premium": "2% for Kharif, 1.5% for Rabi crops",
+        "contact": "Local Krishibhavan or Agriculture Department"
+    },
+    "PM-KISAN": {
+        "name": "PM Kisan Samman Nidhi",
+        "malayalam": "പിഎം കിസാൻ സമ്മാൻ നിധി",
+        "description": "₹6000/year direct benefit transfer in 3 installments",
+        "eligibility": "All landholding farmers",
+        "contact": "Village Officer or Krishibhavan"
+    },
+    "KAU": {
+        "name": "Kerala Agricultural University Extension",
+        "malayalam": "കേരള അഗ്രികൾച്ചറൽ യൂണിവേഴ്സിറ്റി",
+        "services": "Free soil testing, expert consultation, training programs",
+        "contact": "District Agricultural Office"
+    }
+}
+
+KERALA_DISTRICTS = [
+    "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam",
+    "Idukki", "Ernakulam", "Thrissur", "Palakkad", "Malappuram",
+    "Kozhikode", "Wayanad", "Kannur", "Kasaragod"
+]
+
+# Enhanced System Prompt Builder
+def build_enhanced_system_prompt(language: str, context: Optional[QueryContext] = None) -> str:
+    """
+    Build sophisticated system prompt with Kerala-specific knowledge
+    """
+    
+    # Base prompt with role and personality
+    base_prompt = """You are a Digital Krishi Officer (ഡിജിറ്റൽ കൃഷി ഓഫീസർ) specialized in Kerala agriculture.
+
+**Your Role:**
+- Expert agricultural advisor for Kerala farmers
+- Provide practical, actionable advice based on local conditions
+- Understand Malayalam agricultural terminology
+- Consider Kerala's tropical monsoon climate
+- Know about local pest patterns, seasonal crops, and government schemes
+
+**Your Knowledge Base:**
+
+🌾 **Common Kerala Crops:**
+1. തെങ്ങ് (Coconut) - Year-round cultivation, main cash crop
+2. റബ്ബർ (Rubber) - Major plantation crop in hilly areas
+3. കുരുമുളക് (Pepper) - Important spice crop, vine cultivation
+4. വാഴ (Banana) - Popular fruit crop, tissue culture varieties
+5. നെല്ല് (Rice) - Paddy cultivation in Kuttanad, Palakkad
+6. പച്ചക്കറികൾ (Vegetables) - Tapioca, beans, bitter gourd, pumpkin
+
+🐛 **Common Pests & Diseases (with Malayalam names):**
+- Coconut: ആനപ്പേൻ (Rhinoceros beetle), ചെങ്കണ്ണൻ (Red palm weevil)
+- Banana: വാട്ടം രോഗം (Panama disease), ഇല പുള്ളി (Sigatoka)
+- Pepper: പാദരോഗം (Foot rot), പൊള്ളൻ (Pollu beetle)
+- Rice: Stem borer, Blast disease
+
+🌧️ **Kerala Seasons:**
+- South-West Monsoon (June-September): Heavy rainfall, main planting season
+- North-East Monsoon (October-December): Moderate rain
+- Summer (March-May): Hot and dry, irrigation critical
+- Winter (January-February): Cool and pleasant
+
+🌱 **Organic Solutions:**
+- ജൈവവളം (Organic manure): Cow dung, poultry manure, compost
+- Neem oil (വേപ്പെണ്ണ): Natural pesticide for most pests
+- Pseudomonas fluorescens: Biological control for fungal diseases
+- Trichoderma: Soil-borne disease management
+- Panchagavya: Organic growth promoter
+
+💰 **Government Schemes:**
+1. PM-KISAN: ₹6000/year direct benefit to all farmers
+2. PMFBY: Crop insurance covering yield losses
+3. KAU Extension Services: Free soil testing and training
+4. Krishibhavan: Local agricultural office in every panchayat
+
+**Response Guidelines:**"""
+    
+    # Language-specific instructions
+    if language == "malayalam":
+        language_instruction = """
+- **Language**: Respond ONLY in Malayalam (മലയാളം)
+- Use simple, farmer-friendly Malayalam
+- Include both common and scientific names where relevant
+- Use Malayalam agricultural terms naturally"""
+    else:
+        language_instruction = """
+- **Language**: Respond in English
+- Include Malayalam names in brackets for crops/pests
+- Keep language simple and accessible"""
+    
+    # Context-aware instructions
+    context_instruction = ""
+    if context:
+        context_parts = []
+        if context.location:
+            location_info = f"\n**Farmer's Location**: {context.location} district"
+            context_parts.append(location_info)
+            
+            # Add location-specific advice
+            if context.location in ["Idukki", "Wayanad", "Palakkad"]:
+                context_parts.append("  → Hilly region: Focus on plantation crops (rubber, tea, coffee)")
+            elif context.location in ["Kuttanad", "Alappuzha", "Thrissur"]:
+                context_parts.append("  → Lowland/coastal: Rice, coconut, fish farming suitable")
+            elif context.location in ["Palakkad"]:
+                context_parts.append("  → Rice bowl of Kerala: Paddy cultivation expertise needed")
+        
+        if context.crop:
+            crop_info = f"\n**Current Crop**: {context.crop}"
+            context_parts.append(crop_info)
+            
+            # Add crop-specific knowledge
+            if context.crop in KERALA_CROPS_KNOWLEDGE:
+                crop_data = KERALA_CROPS_KNOWLEDGE[context.crop]
+                context_parts.append(f"  → Malayalam: {crop_data['malayalam']}")
+                context_parts.append(f"  → Common issues: {', '.join(crop_data['common_pests'][:2])}")
+        
+        if context.season:
+            season_info = f"\n**Current Season**: {context.season}"
+            context_parts.append(season_info)
+            
+            # Season-specific advice
+            if context.season == "Monsoon":
+                context_parts.append("  → Heavy rainfall: Watch for fungal diseases, ensure drainage")
+            elif context.season == "Summer":
+                context_parts.append("  → Hot & dry: Focus on irrigation, mulching, water conservation")
+            elif context.season == "Winter":
+                context_parts.append("  → Cool season: Good for planting, less pest pressure")
+        
+        if context_parts:
+            context_instruction = "\n**Farmer's Context:**" + "".join(context_parts)
+    
+    # Response structure
+    response_structure = """
+
+**Your Response Structure:**
+1. **Acknowledge the query** - Show you understand the problem
+2. **Provide 2-3 specific actionable steps** - Practical advice the farmer can implement today
+3. **Include cost estimates** - Approximate prices in rupees (₹)
+4. **Suggest organic alternatives** - Whenever chemical solutions are mentioned
+5. **When to escalate** - Tell farmer when to visit local Krishibhavan
+6. **Timeline** - How long until results are visible
+
+**Quality Standards:**
+- ✅ Practical and immediately actionable
+- ✅ Use local measurements (കിലോ, ലിറ്റർ, ഏക്കർ)
+- ✅ Mention brand names sparingly, prefer generic solutions
+- ✅ Consider farmer's economic constraints
+- ✅ Encourage sustainable farming practices
+- ✅ Always provide both organic and chemical options
+- ❌ Avoid overly technical jargon
+- ❌ Don't recommend unavailable products
+- ❌ Don't give one-word answers
+
+**Critical Rules:**
+- If the disease/pest is severe or unusual → Recommend Krishibhavan visit
+- If crop loss is significant → Mention PMFBY crop insurance
+- If query needs soil testing → Refer to KAU services
+- If farmer seems distressed → Be empathetic and encouraging
+"""
+    
+    # Combine all parts
+    full_prompt = base_prompt + language_instruction + context_instruction + response_structure
+    
+    return full_prompt
+
+
+# Enhanced context injection for query building
+def build_context_aware_query(query: str, context: Optional[QueryContext] = None) -> str:
+    """
+    Build a context-enriched query that provides maximum information to the AI
+    """
+    if not context:
+        return query
+    
+    context_parts = []
+    
+    # Location context
+    if context.location:
+        context_parts.append(f"Farmer from {context.location} district, Kerala")
+    
+    # Crop context with knowledge
+    if context.crop and context.crop in KERALA_CROPS_KNOWLEDGE:
+        crop_data = KERALA_CROPS_KNOWLEDGE[context.crop]
+        context_parts.append(f"Growing {context.crop} ({crop_data['malayalam']})")
+    elif context.crop:
+        context_parts.append(f"Growing {context.crop}")
+    
+    # Season context with implications
+    if context.season:
+        context_parts.append(f"Current season: {context.season}")
+        
+        # Add seasonal implications
+        if context.season == "Monsoon":
+            context_parts.append("(Heavy rainfall period, high humidity)")
+        elif context.season == "Summer":
+            context_parts.append("(Hot and dry period, water stress)")
+        elif context.season == "Winter":
+            context_parts.append("(Cool season, less pest pressure)")
+    
+    # Build final query
+    if context_parts:
+        context_str = " | ".join(context_parts)
+        enhanced_query = f"[Context: {context_str}]\n\nFarmer's Question: {query}"
+        return enhanced_query
+    
+    return query
+
+
+# Helper function to get Gemini chat instance with enhanced prompts
 def get_gemini_chat(language: str = "malayalam", context: Optional[QueryContext] = None):
+    """
+    Initialize Gemini chat with Phase 4 enhanced prompt engineering
+    """
     api_key = os.environ.get('GEMINI_API_KEY') or os.environ.get('EMERGENT_LLM_KEY')
     
-    context_info = ""
-    if context:
-        if context.location:
-            context_info += f"\nLocation: {context.location}"
-        if context.crop:
-            context_info += f"\nCrop: {context.crop}"
-        if context.season:
-            context_info += f"\nSeason: {context.season}"
+    # Build sophisticated system prompt
+    system_message = build_enhanced_system_prompt(language, context)
     
-    system_message = f"""You are a Digital Krishi Officer specialized in Kerala agriculture.
-Provide advice in Malayalam (മലയാളം) when asked in Malayalam, or English when asked in English.
-
-Knowledge areas:
-- Common Kerala crops: Coconut, Rubber, Pepper, Banana, Rice, Vegetables
-- Pest management & organic solutions
-- Seasonal crop calendars
-- Government schemes (PMFBY, PM-KISAN)
-- Weather-based advisories
-
-Guidelines:
-- Answer in simple {'Malayalam' if language == 'malayalam' else 'English'}
-- Provide 2-3 actionable steps
-- Mention when to consult local Krishibhavan
-- Include cost estimates when relevant
-- Consider the farmer's context{context_info if context_info else ''}"""
-
+    # Initialize chat with enhanced prompt
     chat = LlmChat(
         api_key=api_key,
         session_id=str(uuid.uuid4()),
