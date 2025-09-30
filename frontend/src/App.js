@@ -32,7 +32,65 @@ function App() {
 
   useEffect(() => {
     fetchHistory();
+    initializeSession();
   }, []);
+  
+  // Initialize or restore conversation session
+  const initializeSession = async () => {
+    // Check for existing session in localStorage
+    const storedSessionId = localStorage.getItem('krishi_session_id');
+    
+    if (storedSessionId) {
+      // Restore existing session
+      try {
+        const res = await axios.get(`${API_URL}/api/conversation/session/${storedSessionId}`);
+        setSessionId(storedSessionId);
+        setConversationMessages(res.data.messages || []);
+      } catch (error) {
+        // Session not found or expired, create new one
+        createNewSession();
+      }
+    } else {
+      // Create new session
+      createNewSession();
+    }
+  };
+  
+  const createNewSession = async () => {
+    try {
+      const res = await axios.post(`${API_URL}/api/conversation/session`, {
+        language,
+        context: {
+          location: location || null,
+          crop: crop || null,
+          season: season || null
+        }
+      });
+      
+      const newSessionId = res.data.session_id;
+      setSessionId(newSessionId);
+      localStorage.setItem('krishi_session_id', newSessionId);
+      setConversationMessages([]);
+    } catch (error) {
+      console.error('Error creating session:', error);
+    }
+  };
+  
+  const handleNewChat = async () => {
+    if (sessionId) {
+      try {
+        await axios.delete(`${API_URL}/api/conversation/session/${sessionId}`);
+      } catch (error) {
+        console.error('Error clearing session:', error);
+      }
+    }
+    
+    localStorage.removeItem('krishi_session_id');
+    setConversationMessages([]);
+    setResponse(null);
+    setQuery('');
+    createNewSession();
+  };
 
   const fetchHistory = async () => {
     try {
