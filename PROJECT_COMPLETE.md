@@ -4,7 +4,7 @@
 
 **Completion Date:** September 30, 2025  
 **Development Time:** Phase 1-3 Complete  
-**Live URL:** https://multi-turn-chat.preview.emergentagent.com
+**Live URL:** https://crophelper-7.preview.emergentagent.com
 
 ---
 
@@ -288,7 +288,7 @@ GEMINI_API_KEY=AIzaSyBIJVDHCE5m0KIteBOz7vXtpSjCQI7dv9E
 
 ### **Frontend Environment Variables** (`/app/frontend/.env`)
 ```bash
-REACT_APP_BACKEND_URL=https://multi-turn-chat.preview.emergentagent.com
+REACT_APP_BACKEND_URL=https://crophelper-7.preview.emergentagent.com
 WDS_SOCKET_PORT=443
 ```
 
@@ -354,7 +354,7 @@ WDS_SOCKET_PORT=443
 
 ### **Test Text Query (curl)**
 ```bash
-curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/query/ask" \
+curl -X POST "https://crophelper-7.preview.emergentagent.com/api/query/ask" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "വാഴ കൃഷിക്ക് എന്ത് വളം നല്ലത്?",
@@ -364,12 +364,12 @@ curl -X POST "https://multi-turn-chat.preview.emergentagent.com/api/query/ask" \
 
 ### **Test History Retrieval**
 ```bash
-curl -X GET "https://multi-turn-chat.preview.emergentagent.com/api/queries/history?limit=5"
+curl -X GET "https://crophelper-7.preview.emergentagent.com/api/queries/history?limit=5"
 ```
 
 ### **View Escalations**
 ```bash
-curl -X GET "https://multi-turn-chat.preview.emergentagent.com/api/escalations?status=pending"
+curl -X GET "https://crophelper-7.preview.emergentagent.com/api/escalations?status=pending"
 ```
 
 ---
@@ -501,9 +501,9 @@ The **Digital Krishi Officer** is a fully functional, production-ready AI adviso
 
 ---
 
-**Live Application:** https://multi-turn-chat.preview.emergentagent.com  
+**Live Application:** https://crophelper-7.preview.emergentagent.com  
 **Documentation:** `/app/PHASE_1_TEST_RESULTS.md`, `/app/PROJECT_COMPLETE.md`  
-**Backend API:** https://multi-turn-chat.preview.emergentagent.com/api  
+**Backend API:** https://crophelper-7.preview.emergentagent.com/api  
 
 **Made with ❤️ for Kerala Farmers**
 
