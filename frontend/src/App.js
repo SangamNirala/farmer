@@ -8,7 +8,7 @@ const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 function App() {
   const [activeTab, setActiveTab] = useState('text');
   const [query, setQuery] = useState('');
-  const [language, setLanguage] = useState('malayalam');
+  const [language, setLanguage] = useState('english'); // Default to English
   const [location, setLocation] = useState('');
   const [crop, setCrop] = useState('');
   const [season, setSeason] = useState('');
