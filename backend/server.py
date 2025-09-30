@@ -2027,9 +2027,13 @@ async def update_knowledge_entry(entry_id: str, update_data: KnowledgeEntryUpdat
             raise HTTPException(status_code=404, detail="Knowledge entry not found")
         
         # Create version snapshot
+        current_version = existing_entry.get("version", 1)
+        if isinstance(current_version, str):
+            current_version = int(current_version)
+        
         version_data = KnowledgeVersion(
             entry_id=entry_id,
-            version_number=existing_entry.get("version", 1),
+            version_number=current_version,
             changes=changes,
             changed_by=update_data.dict().get("updated_by", "expert"),
             previous_data={k: v for k, v in existing_entry.items() if k != "_id"}
@@ -2039,7 +2043,7 @@ async def update_knowledge_entry(entry_id: str, update_data: KnowledgeEntryUpdat
         # Update entry
         update_fields = {k: v for k, v in update_data.dict().items() if v is not None}
         update_fields["updated_at"] = datetime.now(timezone.utc)
-        update_fields["version"] = existing_entry.get("version", 1) + 1
+        update_fields["version"] = current_version + 1
         
         await db.knowledge_base.update_one(
             {"entry_id": entry_id},
