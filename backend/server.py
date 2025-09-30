@@ -418,7 +418,7 @@ Analyze all inputs (text, images, audio) and provide comprehensive advice in Mal
             "response": response,
             "had_image": image is not None,
             "had_audio": audio is not None,
-            "model": "gemini-2.5-pro-preview-05-06"
+            "model": "gemini-2.0-flash"
         }
         
     except Exception as e:
