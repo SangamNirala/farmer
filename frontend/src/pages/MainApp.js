@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import '../App.css';
-import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload, MessageSquarePlus } from 'lucide-react';
+import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload, MessageSquarePlus, BarChart3 } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
