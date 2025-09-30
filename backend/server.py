@@ -780,21 +780,10 @@ async def ask_query(request: QueryRequest):
     try:
         query_id = str(uuid.uuid4())
         
-        # Build context-aware query
-        full_query = request.query
-        if request.context:
-            context_parts = []
-            if request.context.location:
-                context_parts.append(f"Location: {request.context.location}")
-            if request.context.crop:
-                context_parts.append(f"Crop: {request.context.crop}")
-            if request.context.season:
-                context_parts.append(f"Season: {request.context.season}")
-            
-            if context_parts:
-                full_query = f"Context: {', '.join(context_parts)}\n\nQuery: {request.query}"
+        # Build context-aware query using Phase 4 enhanced function
+        full_query = build_context_aware_query(request.query, request.context)
         
-        # Get AI response
+        # Get AI response with enhanced prompt
         chat = get_gemini_chat(request.language, request.context)
         user_message = UserMessage(text=full_query)
         response = await chat.send_message(user_message)
