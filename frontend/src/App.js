@@ -358,8 +358,83 @@ function App() {
 
         {/* Main Content */}
         <main className="content">
-          {/* Welcome Section */}
-          {!response && (
+          {/* New Chat Button */}
+          {conversationMessages.length > 0 && (
+            <div className="new-chat-container">
+              <button 
+                onClick={handleNewChat}
+                className="new-chat-btn"
+                data-testid="new-chat-btn"
+              >
+                <MessageSquarePlus size={18} />
+                {language === 'malayalam' ? 'പുതിയ സംഭാഷണം' : 'New Chat'}
+              </button>
+            </div>
+          )}
+          
+          {/* Conversation Messages */}
+          {conversationMessages.length > 0 && (
+            <div className="conversation-container" data-testid="conversation-container">
+              {conversationMessages.map((msg, index) => (
+                <div 
+                  key={index} 
+                  className={`message ${msg.role}`}
+                  data-testid={`message-${msg.role}-${index}`}
+                >
+                  <div className="message-avatar">
+                    {msg.role === 'user' ? '👨‍🌾' : '🌾'}
+                  </div>
+                  <div className="message-content">
+                    <div className="message-text">{msg.content}</div>
+                    <div className="message-time">
+                      {new Date(msg.timestamp).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      })}
+                    </div>
+                    {msg.role === 'assistant' && msg.query_id && !msg.error && (
+                      <div className="message-actions">
+                        <button 
+                          onClick={() => handleFeedback(msg.query_id, 5)}
+                          className="feedback-btn"
+                          title={language === 'malayalam' ? 'സഹായകരമായി' : 'Helpful'}
+                        >
+                          <ThumbsUp size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleFeedback(msg.query_id, 1)}
+                          className="feedback-btn"
+                          title={language === 'malayalam' ? 'സഹായകരമല്ല' : 'Not Helpful'}
+                        >
+                          <ThumbsDown size={16} />
+                        </button>
+                        <button 
+                          onClick={() => handleEscalate(msg.query_id)}
+                          className="escalate-btn"
+                          title={language === 'malayalam' ? 'ഓഫീസറെ ബന്ധപ്പെടുക' : 'Contact Officer'}
+                        >
+                          <AlertCircle size={16} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {loading && (
+                <div className="message assistant">
+                  <div className="message-avatar">🌾</div>
+                  <div className="message-content">
+                    <div className="typing-indicator">
+                      <span></span><span></span><span></span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          
+          {/* Welcome Section - Show only if no conversation */}
+          {conversationMessages.length === 0 && (
             <div className="welcome-section">
               <h2 className="welcome-title">
                 {language === 'malayalam' ? 'നമസ്കാരം കൃഷിക്കാരേ!' : 'Welcome Farmer!'}
