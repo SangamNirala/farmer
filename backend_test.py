@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 
 # Test Configuration
-BASE_URL = "https://admin-analytics-11.preview.emergentagent.com/api"
+BASE_URL = "https://agribase.preview.emergentagent.com/api"
 TIMEOUT = 30
 
 class KrishiBackendTester:
