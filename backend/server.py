@@ -2218,8 +2218,8 @@ async def submit_expert_review(review: ExpertReviewCreate):
         
         # Create expert review object
         review_data = review.dict()
-        review_data["original_query"] = query["query"]
-        review_data["ai_response"] = query["response"]
+        review_data["original_query"] = query["query_text"]
+        review_data["ai_response"] = query["ai_response"]
         
         expert_review = ExpertReview(**review_data)
         
