@@ -209,6 +209,14 @@ backend:
     stuck_count: 0
     priority: "high"
     needs_retesting: false
+  
+  - task: "Phase 6: Live Weather Integration for Kerala"
+    implemented: true
+    working: true
+    file: "backend/server.py, backend/weather_service.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
     status_history:
       - working: true
         agent: "main"
