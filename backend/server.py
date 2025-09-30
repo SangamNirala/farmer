@@ -369,7 +369,7 @@ Analyze all inputs (text, images, audio) and provide comprehensive advice in Mal
             api_key=api_key,
             session_id=f"test-multimodal-{uuid.uuid4()}",
             system_message=system_message
-        ).with_model("gemini", "gemini-2.5-pro-preview-05-06")
+        ).with_model("gemini", "gemini-2.0-flash")
         
         file_contents = []
         
