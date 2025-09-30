@@ -105,22 +105,8 @@ async def test_gemini_text(request: TextQueryRequest):
                 model_used="none"
             )
         
-        # Initialize Gemini chat with Malayalam-aware system prompt
-        system_message = """You are a Digital Krishi Officer specialized in Kerala agriculture.
-Provide advice in Malayalam (മലയാളം) when asked in Malayalam, or English when asked in English.
-
-Knowledge areas:
-- Common Kerala crops: Coconut, Rubber, Pepper, Banana, Rice, Vegetables
-- Pest management & organic solutions
-- Seasonal crop calendars
-- Government schemes (PMFBY, PM-KISAN)
-- Weather-based advisories
-
-Guidelines:
-- Answer in simple Malayalam if query is in Malayalam
-- Provide 2-3 actionable steps
-- Mention when to consult local Krishibhavan
-- Include cost estimates when relevant"""
+        # Initialize Gemini chat with Phase 4 enhanced system prompt
+        system_message = build_enhanced_system_prompt(request.language, None)
 
         chat = LlmChat(
             api_key=api_key,
