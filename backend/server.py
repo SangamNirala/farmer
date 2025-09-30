@@ -562,7 +562,7 @@ GOVERNMENT_SCHEMES = {
     }
 }
 
-KERALA_DISTRICTS = [
+KERALA_DISTRICT_NAMES = [
     "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha", "Kottayam",
     "Idukki", "Ernakulam", "Thrissur", "Palakkad", "Malappuram",
     "Kozhikode", "Wayanad", "Kannur", "Kasaragod"
