@@ -414,7 +414,7 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Phase 6: Frontend Integration for Multi-Turn Conversation"
+    - "Phase 8: Analytics Dashboard Frontend"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
