@@ -157,7 +157,7 @@ class KrishiBackendTester:
             test_image_data = buffer.getvalue()
             
             files = {
-                'image': ('test_crop.png', test_image_data, 'image/png')
+                'image': ('test_crop.jpg', test_image_data, 'image/jpeg')
             }
             data = {
                 'query': 'Analyze this crop image',
