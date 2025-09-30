@@ -840,10 +840,40 @@ async def upload_image_query(
         # Create context
         context = QueryContext(location=location, crop=crop, season=season)
         
-        # Get AI response
+        # Enhanced query for image analysis
+        if language == "malayalam":
+            enhanced_query = """ഈ വിള ചിത്രം വിശകലനം ചെയ്ത് ഇനിപ്പറയുന്ന വിവരങ്ങൾ നൽകുക:
+
+1. വിളയുടെ തരം: ഏത് വിളയാണ്?
+2. ആരോഗ്യ നില: വിള ആരോഗ്യകരമാണോ? എന്തെങ്കിലും പ്രശ്നങ്ങൾ കാണുന്നുണ്ടോ?
+3. രോഗങ്ങൾ/കീടങ്ങൾ: എന്തെങ്കിലും രോഗലക്ഷണങ്ങളോ കീടബാധയോ ഉണ്ടോ? (മലയാളം പേരോടെ)
+4. ചികിത്സാ നിർദ്ദേശങ്ങൾ: 
+   - ജൈവ പരിഹാരം (Organic solution)
+   - രാസ പരിഹാരം (Chemical solution)
+   - ഏകദേശ ചെലവ് (Cost estimate in ₹)
+5. പ്രതിരോധ നടപടികൾ: ഇനി എങ്ങനെ തടയാം?
+6. കൃഷിഭവൻ സന്ദർശനം: ഗുരുതരമാണെങ്കിൽ അറിയിക്കുക
+
+വ്യക്തവും പ്രായോഗികവുമായ ഉപദേശം മലയാളത്തിൽ നൽകുക."""
+        else:
+            enhanced_query = """Analyze this crop image and provide:
+
+1. Crop Identification: What crop is this?
+2. Health Status: Is the crop healthy? Any visible issues?
+3. Diseases/Pests: Any disease symptoms or pest damage? (Include Malayalam names)
+4. Treatment Recommendations:
+   - Organic solution
+   - Chemical solution
+   - Cost estimates in ₹
+5. Prevention: How to prevent this in future?
+6. Escalation: Should farmer visit Krishibhavan?
+
+Provide clear, practical advice."""
+        
+        # Get AI response with enhanced prompt
         chat = get_gemini_chat(language, context)
         image_content = ImageContent(image_base64=image_base64)
-        user_message = UserMessage(text=query, file_contents=[image_content])
+        user_message = UserMessage(text=enhanced_query, file_contents=[image_content])
         response = await chat.send_message(user_message)
         
         # Save to database
