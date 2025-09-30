@@ -62,11 +62,17 @@ class WeatherService:
     """Service to fetch weather data from OpenWeatherMap API"""
     
     def __init__(self):
-        self.api_key = os.getenv("OPENWEATHER_API_KEY")
         self.base_url = "https://api.openweathermap.org/data/2.5"
-        
-        if not self.api_key:
-            logger.warning("OPENWEATHER_API_KEY not found in environment variables")
+        self._api_key = None
+    
+    @property
+    def api_key(self):
+        """Lazy load API key from environment"""
+        if self._api_key is None:
+            self._api_key = os.getenv("OPENWEATHER_API_KEY")
+            if not self._api_key:
+                logger.warning("OPENWEATHER_API_KEY not found in environment variables")
+        return self._api_key
     
     def normalize_district_name(self, district: str) -> Optional[str]:
         """Normalize district name to match Kerala districts"""
