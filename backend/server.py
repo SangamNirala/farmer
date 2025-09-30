@@ -943,11 +943,34 @@ async def upload_audio_query(
         # Create context
         context = QueryContext(location=location, crop=crop, season=season)
         
-        # Get AI response
+        # Enhanced prompt for audio processing
+        if language == "malayalam":
+            audio_prompt = """ഈ മലയാളം ഓഡിയോ ശ്രദ്ധിക്കുക:
+
+1. കർഷകന്റെ ചോദ്യം മനസ്സിലാക്കുക
+2. കൃഷിയുമായി ബന്ധപ്പെട്ട പ്രശ്നം തിരിച്ചറിയുക
+3. വ്യക്തവും പ്രായോഗികവുമായ പരിഹാരം മലയാളത്തിൽ നൽകുക
+4. 2-3 പ്രവർത്തന ഘട്ടങ്ങൾ നിർദ്ദേശിക്കുക
+5. ചെലവ് കണക്കാക്കുക (₹)
+6. ആവശ്യമെങ്കിൽ കൃഷിഭവൻ സന്ദർശനം നിർദ്ദേശിക്കുക
+
+കർഷകന് എളുപ്പത്തിൽ മനസ്സിലാക്കാൻ പറ്റുന്ന രീതിയിൽ ഉത്തരം നൽകുക."""
+        else:
+            audio_prompt = """Listen to this audio and:
+
+1. Understand the farmer's question
+2. Identify the agricultural issue
+3. Provide clear, practical solution
+4. Suggest 2-3 actionable steps
+5. Include cost estimates (₹)
+6. Recommend Krishibhavan visit if needed
+
+Provide farmer-friendly advice."""
+        
+        # Get AI response with enhanced prompt
         chat = get_gemini_chat(language, context)
         audio_content = FileContentWithMimeType(file_path=temp_path, mime_type=mime_type)
-        prompt = "Transcribe this Malayalam audio and answer the farming question asked. Provide response in Malayalam."
-        user_message = UserMessage(text=prompt, file_contents=[audio_content])
+        user_message = UserMessage(text=audio_prompt, file_contents=[audio_content])
         response = await chat.send_message(user_message)
         
         # Clean up
