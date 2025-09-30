@@ -222,14 +222,14 @@ Guidelines:
             "prompt": prompt,
             "analysis": response,
             "image_size": image_size,
-            "model": "gemini-2.5-pro-preview-05-06",
+            "model": "gemini-2.0-flash",
             "timestamp": datetime.utcnow()
         }
         await db.gemini_tests.insert_one(test_result)
         
         return VisionAnalysisResponse(
             analysis=response,
-            model_used="gemini-2.5-pro-preview-05-06",
+            model_used="gemini-2.0-flash",
             image_size=image_size
         )
         
