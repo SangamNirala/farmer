@@ -821,8 +821,8 @@ async def ask_query(request: QueryRequest):
     try:
         query_id = str(uuid.uuid4())
         
-        # Build context-aware query using Phase 4 enhanced function
-        full_query = build_context_aware_query(request.query, request.context)
+        # Build context-aware query with LIVE WEATHER integration
+        full_query = await build_context_aware_query(request.query, request.context, include_weather=True)
         
         # Get AI response with enhanced prompt
         chat = get_gemini_chat(request.language, request.context)
