@@ -1146,6 +1146,242 @@ async def get_escalations(status: Optional[str] = None):
         logger.error(f"Error in get_escalations: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch escalations: {str(e)}")
 
+
+# ============================================
+# MULTI-TURN CONVERSATION ENDPOINTS
+# ============================================
+
+@api_router.post("/conversation/session", response_model=SessionResponse)
+async def create_session(session_data: SessionCreate):
+    """
+    Create a new conversation session for multi-turn chat.
+    Returns session_id to be used for subsequent queries.
+    """
+    try:
+        session_id = str(uuid.uuid4())
+        now = datetime.now(timezone.utc)
+        
+        session_doc = {
+            "session_id": session_id,
+            "language": session_data.language,
+            "context": session_data.context.dict() if session_data.context else None,
+            "messages": [],
+            "created_at": now,
+            "updated_at": now,
+            "active": True
+        }
+        
+        await db.conversations.insert_one(session_doc)
+        
+        return SessionResponse(
+            session_id=session_id,
+            created_at=now,
+            language=session_data.language,
+            message_count=0
+        )
+    except Exception as e:
+        logger.error(f"Error creating session: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Session creation failed: {str(e)}")
+
+
+@api_router.get("/conversation/session/{session_id}", response_model=ConversationHistory)
+async def get_session_history(session_id: str):
+    """
+    Retrieve conversation history for a session.
+    """
+    try:
+        session = await db.conversations.find_one({"session_id": session_id})
+        
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        messages = [ConversationMessage(**msg) for msg in session.get("messages", [])]
+        
+        return ConversationHistory(
+            session_id=session["session_id"],
+            messages=messages,
+            created_at=session["created_at"],
+            updated_at=session["updated_at"],
+            language=session["language"],
+            context=session.get("context")
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrieving session history: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve history: {str(e)}")
+
+
+@api_router.delete("/conversation/session/{session_id}")
+async def clear_session(session_id: str):
+    """
+    Clear/delete a conversation session (for "New Chat" functionality).
+    """
+    try:
+        result = await db.conversations.delete_one({"session_id": session_id})
+        
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        return {"message": "Session cleared successfully", "session_id": session_id}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error clearing session: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to clear session: {str(e)}")
+
+
+@api_router.get("/conversation/sessions/active")
+async def get_active_sessions(limit: int = 10):
+    """
+    Get list of active conversation sessions.
+    """
+    try:
+        sessions = await db.conversations.find(
+            {"active": True}
+        ).sort("updated_at", -1).limit(limit).to_list(limit)
+        
+        result = []
+        for session in sessions:
+            result.append({
+                "session_id": session["session_id"],
+                "language": session["language"],
+                "message_count": len(session.get("messages", [])),
+                "created_at": session["created_at"],
+                "updated_at": session["updated_at"],
+                "last_message": session["messages"][-1]["content"][:100] if session.get("messages") else None
+            })
+        
+        return {"sessions": result, "count": len(result)}
+    except Exception as e:
+        logger.error(f"Error fetching active sessions: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch sessions: {str(e)}")
+
+
+# ============================================
+# UPDATED QUERY ENDPOINTS WITH SESSION SUPPORT
+# ============================================
+
+@api_router.post("/conversation/ask", response_model=QueryResponse)
+async def ask_with_conversation(request: QueryRequest, session_id: Optional[str] = None):
+    """
+    Enhanced query endpoint with multi-turn conversation support.
+    If session_id is provided, maintains conversation context.
+    """
+    try:
+        query_id = str(uuid.uuid4())
+        
+        # Get or create session
+        if session_id:
+            session = await db.conversations.find_one({"session_id": session_id})
+            if not session:
+                # Create new session if not found
+                session_id = str(uuid.uuid4())
+                session = {
+                    "session_id": session_id,
+                    "language": request.language,
+                    "context": request.context.dict() if request.context else None,
+                    "messages": [],
+                    "created_at": datetime.now(timezone.utc),
+                    "updated_at": datetime.now(timezone.utc),
+                    "active": True
+                }
+                await db.conversations.insert_one(session)
+        else:
+            # Create new session
+            session_id = str(uuid.uuid4())
+            session = {
+                "session_id": session_id,
+                "language": request.language,
+                "context": request.context.dict() if request.context else None,
+                "messages": [],
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc),
+                "active": True
+            }
+            await db.conversations.insert_one(session)
+        
+        # Build context-aware query
+        full_query = build_context_aware_query(request.query, request.context)
+        
+        # Initialize chat with session history
+        api_key = os.environ.get('GEMINI_API_KEY') or os.environ.get('EMERGENT_LLM_KEY')
+        system_message = build_enhanced_system_prompt(request.language, request.context)
+        
+        chat = LlmChat(
+            api_key=api_key,
+            session_id=session_id,  # Use persistent session_id
+            system_message=system_message
+        ).with_model("gemini", "gemini-2.0-flash")
+        
+        # Restore conversation history for context
+        if session.get("messages"):
+            # Note: LlmChat handles history internally via session_id
+            # We're using the same session_id, so Gemini will remember context
+            pass
+        
+        # Send query
+        user_message = UserMessage(text=full_query)
+        response = await chat.send_message(user_message)
+        
+        # Save messages to session
+        user_msg = {
+            "role": "user",
+            "content": request.query,
+            "timestamp": datetime.now(timezone.utc),
+            "query_type": "text",
+            "context": request.context.dict() if request.context else None
+        }
+        
+        assistant_msg = {
+            "role": "assistant",
+            "content": response,
+            "timestamp": datetime.now(timezone.utc),
+            "query_type": "text"
+        }
+        
+        await db.conversations.update_one(
+            {"session_id": session_id},
+            {
+                "$push": {
+                    "messages": {"$each": [user_msg, assistant_msg]}
+                },
+                "$set": {
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        
+        # Also save to queries collection for history
+        query_doc = {
+            "query_id": query_id,
+            "session_id": session_id,
+            "query_text": request.query,
+            "query_type": "text",
+            "ai_response": response,
+            "language": request.language,
+            "context": request.context.dict() if request.context else None,
+            "timestamp": datetime.now(timezone.utc),
+            "feedback_rating": None,
+            "feedback_comment": None,
+            "escalated": False
+        }
+        await db.queries.insert_one(query_doc)
+        
+        return QueryResponse(
+            query_id=query_id,
+            query=request.query,
+            response=response,
+            language=request.language,
+            timestamp=datetime.now(timezone.utc),
+            context=request.context.dict() if request.context else None
+        )
+        
+    except Exception as e:
+        logger.error(f"Error in conversation query: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Query processing failed: {str(e)}")
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
