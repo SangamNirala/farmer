@@ -1477,7 +1477,7 @@ async def get_current_weather(district: str):
             raise HTTPException(
                 status_code=404, 
                 detail=f"Weather data not available for district: {district}. "
-                       f"Supported districts: {', '.join(list(weather_service.KERALA_DISTRICTS.keys())[:5])}..."
+                       f"Supported districts: {', '.join(list(KERALA_DISTRICTS.keys())[:5])}..."
             )
         
         # Add agricultural advice context
