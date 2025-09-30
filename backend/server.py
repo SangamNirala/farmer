@@ -126,7 +126,7 @@ Guidelines:
             api_key=api_key,
             session_id=f"test-text-{uuid.uuid4()}",
             system_message=system_message
-        ).with_model("gemini", "gemini-2.5-pro-preview-05-06")
+        ).with_model("gemini", "gemini-2.0-flash")
         
         # Send query
         user_message = UserMessage(text=request.query)
