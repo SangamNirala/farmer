@@ -302,6 +302,380 @@ class KrishiBackendTester:
         except Exception as e:
             self.log_test(test_name, "FAIL", f"Connection failed: {str(e)}")
     
+    # ============================================
+    # MULTI-TURN CONVERSATION TESTS
+    # ============================================
+    
+    def test_create_session(self):
+        """Test Case: Create Session (HIGH PRIORITY)"""
+        test_name = "Create Session"
+        
+        try:
+            payload = {
+                "language": "malayalam",
+                "context": {
+                    "location": "Thrissur",
+                    "crop": "Banana",
+                    "season": "Monsoon"
+                }
+            }
+            
+            response = self.session.post(
+                f"{self.base_url}/conversation/session",
+                json=payload,
+                timeout=TIMEOUT
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                # Verify response structure
+                checks = {
+                    "Returns session_id": 'session_id' in data and data['session_id'],
+                    "Returns created_at": 'created_at' in data,
+                    "Returns language": data.get('language') == 'malayalam',
+                    "Returns message_count": data.get('message_count') == 0,
+                    "Session ID is UUID format": len(data.get('session_id', '')) > 30
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 4:
+                    # Store session_id for subsequent tests
+                    self.test_session_id = data['session_id']
+                    self.log_test(test_name, "PASS", 
+                                f"Session created successfully. ID: {data['session_id'][:8]}...")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"Missing fields: {failed_checks}")
+            else:
+                self.log_test(test_name, "FAIL", f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
+    def test_multi_turn_conversation(self):
+        """Test Case: Multi-Turn Conversation (CRITICAL)"""
+        test_name = "Multi-Turn Conversation"
+        
+        if not hasattr(self, 'test_session_id'):
+            self.log_test(test_name, "FAIL", "No session_id available from previous test")
+            return
+        
+        try:
+            # First Query
+            first_payload = {
+                "query": "വാഴയിലെ ഇല പുള്ളി രോഗം എന്താണ്?",
+                "language": "malayalam",
+                "context": {
+                    "location": "Thrissur",
+                    "crop": "Banana",
+                    "season": "Monsoon"
+                }
+            }
+            
+            first_response = self.session.post(
+                f"{self.base_url}/conversation/ask?session_id={self.test_session_id}",
+                json=first_payload,
+                timeout=TIMEOUT
+            )
+            
+            if first_response.status_code != 200:
+                self.log_test(test_name, "FAIL", f"First query failed: HTTP {first_response.status_code}")
+                return
+            
+            first_data = first_response.json()
+            first_response_text = first_data.get('response', '')
+            
+            # Wait a moment before second query
+            time.sleep(2)
+            
+            # Follow-up Query (SAME session_id)
+            followup_payload = {
+                "query": "എങ്ങനെ ചികിത്സിക്കാം?",
+                "language": "malayalam",
+                "context": {
+                    "location": "Thrissur",
+                    "crop": "Banana",
+                    "season": "Monsoon"
+                }
+            }
+            
+            followup_response = self.session.post(
+                f"{self.base_url}/conversation/ask?session_id={self.test_session_id}",
+                json=followup_payload,
+                timeout=TIMEOUT
+            )
+            
+            if followup_response.status_code == 200:
+                followup_data = followup_response.json()
+                followup_response_text = followup_data.get('response', '')
+                
+                # Verify conversation context
+                checks = {
+                    "First query mentions Sigatoka": "ഇല പുള്ളി" in first_response_text or "sigatoka" in first_response_text.lower(),
+                    "Follow-up understands context": not any(word in followup_response_text.lower() for word in ["which disease", "what disease", "എന്ത് രോഗം"]),
+                    "Follow-up provides treatment": any(word in followup_response_text for word in ["ചികിത്സ", "treatment", "spray", "medicine", "മരുന്ന്"]),
+                    "Both responses in Malayalam": any(char in first_response_text for char in "അആഇഈഉഊഋഎഏഐഒഓഔകഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ") and any(char in followup_response_text for char in "അആഇഈഉഊഋഎഏഐഒഓഔകഖഗഘങചഛജഝഞടഠഡഢണതഥദധനപഫബഭമയരലവശഷസഹളഴറ"),
+                    "Adequate response lengths": len(first_response_text) > 100 and len(followup_response_text) > 100
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 4:
+                    self.log_test(test_name, "PASS", 
+                                f"Context memory working! Checks: {passed_checks}/5. Follow-up: {followup_response_text[:100]}...")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"Context issues: {failed_checks}. Follow-up: {followup_response_text[:150]}...")
+            else:
+                self.log_test(test_name, "FAIL", f"Follow-up query failed: HTTP {followup_response.status_code}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
+    def test_session_history(self):
+        """Test Case: Get Session History"""
+        test_name = "Get Session History"
+        
+        if not hasattr(self, 'test_session_id'):
+            self.log_test(test_name, "FAIL", "No session_id available from previous test")
+            return
+        
+        try:
+            response = self.session.get(
+                f"{self.base_url}/conversation/session/{self.test_session_id}",
+                timeout=TIMEOUT
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                messages = data.get('messages', [])
+                
+                checks = {
+                    "Returns session_id": data.get('session_id') == self.test_session_id,
+                    "Has messages array": isinstance(messages, list),
+                    "Has multiple messages": len(messages) >= 2,  # At least user + assistant from previous test
+                    "Messages have structure": all('role' in msg and 'content' in msg and 'timestamp' in msg for msg in messages) if messages else False,
+                    "Has session metadata": all(field in data for field in ['created_at', 'updated_at', 'language']),
+                    "Messages in chronological order": len(messages) >= 2 and messages[0].get('timestamp') <= messages[1].get('timestamp') if messages else True
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 4:
+                    self.log_test(test_name, "PASS", 
+                                f"History retrieved successfully. {len(messages)} messages found")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"History structure issues: {failed_checks}")
+            else:
+                self.log_test(test_name, "FAIL", f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
+    def test_context_memory_extended(self):
+        """Test Case: Context Memory Test (MOST IMPORTANT) - 3+ turns"""
+        test_name = "Extended Context Memory (3+ turns)"
+        
+        try:
+            # Create new session for this test
+            session_payload = {
+                "language": "english",
+                "context": {
+                    "location": "Palakkad",
+                    "crop": "Coconut",
+                    "season": "Summer"
+                }
+            }
+            
+            session_response = self.session.post(
+                f"{self.base_url}/conversation/session",
+                json=session_payload,
+                timeout=TIMEOUT
+            )
+            
+            if session_response.status_code != 200:
+                self.log_test(test_name, "FAIL", "Failed to create test session")
+                return
+            
+            session_id = session_response.json()['session_id']
+            
+            # Query 1: Initial context setting
+            query1 = {
+                "query": "I'm growing coconut in Palakkad. Summer season. How much water?",
+                "language": "english",
+                "context": {
+                    "location": "Palakkad",
+                    "crop": "Coconut",
+                    "season": "Summer"
+                }
+            }
+            
+            response1 = self.session.post(
+                f"{self.base_url}/conversation/ask?session_id={session_id}",
+                json=query1,
+                timeout=TIMEOUT
+            )
+            
+            time.sleep(2)
+            
+            # Query 2: Should remember coconut context
+            query2 = {
+                "query": "What about fertilizer?",
+                "language": "english"
+            }
+            
+            response2 = self.session.post(
+                f"{self.base_url}/conversation/ask?session_id={session_id}",
+                json=query2,
+                timeout=TIMEOUT
+            )
+            
+            time.sleep(2)
+            
+            # Query 3: Should remember coconut fertilizer context
+            query3 = {
+                "query": "How much does it cost?",
+                "language": "english"
+            }
+            
+            response3 = self.session.post(
+                f"{self.base_url}/conversation/ask?session_id={session_id}",
+                json=query3,
+                timeout=TIMEOUT
+            )
+            
+            if all(r.status_code == 200 for r in [response1, response2, response3]):
+                resp1_text = response1.json().get('response', '')
+                resp2_text = response2.json().get('response', '')
+                resp3_text = response3.json().get('response', '')
+                
+                checks = {
+                    "Query 1 mentions water/coconut": any(word in resp1_text.lower() for word in ["water", "coconut", "litre", "gallon"]),
+                    "Query 2 knows coconut context": any(word in resp2_text.lower() for word in ["coconut", "palm", "തെങ്ങ്"]) and "fertilizer" in resp2_text.lower(),
+                    "Query 3 knows fertilizer context": any(word in resp3_text.lower() for word in ["fertilizer", "cost", "price", "₹", "rupee"]),
+                    "No context repetition needed": not any(phrase in resp2_text.lower() for phrase in ["which crop", "what crop", "which plant"]),
+                    "All responses adequate length": all(len(resp.get('response', '')) > 50 for resp in [response1.json(), response2.json(), response3.json()])
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 4:
+                    self.log_test(test_name, "PASS", 
+                                f"Extended context memory working! Checks: {passed_checks}/5")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"Context memory issues: {failed_checks}")
+            else:
+                failed_responses = [i+1 for i, r in enumerate([response1, response2, response3]) if r.status_code != 200]
+                self.log_test(test_name, "FAIL", f"HTTP errors in queries: {failed_responses}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
+    def test_active_sessions(self):
+        """Test Case: Active Sessions"""
+        test_name = "Active Sessions"
+        
+        try:
+            response = self.session.get(
+                f"{self.base_url}/conversation/sessions/active?limit=5",
+                timeout=TIMEOUT
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                sessions = data.get('sessions', [])
+                
+                checks = {
+                    "Returns sessions array": isinstance(sessions, list),
+                    "Has count field": 'count' in data,
+                    "Sessions have required fields": all(
+                        'session_id' in s and 'message_count' in s and 'updated_at' in s 
+                        for s in sessions
+                    ) if sessions else True,
+                    "Sorted by updated_at": len(sessions) <= 1 or all(
+                        sessions[i]['updated_at'] >= sessions[i+1]['updated_at'] 
+                        for i in range(len(sessions)-1)
+                    ) if sessions else True
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 3:
+                    self.log_test(test_name, "PASS", 
+                                f"Active sessions endpoint working. Found {len(sessions)} sessions")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"Active sessions issues: {failed_checks}")
+            else:
+                self.log_test(test_name, "FAIL", f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
+    def test_clear_session(self):
+        """Test Case: Clear Session (New Chat)"""
+        test_name = "Clear Session (New Chat)"
+        
+        if not hasattr(self, 'test_session_id'):
+            self.log_test(test_name, "FAIL", "No session_id available from previous test")
+            return
+        
+        try:
+            # First verify session exists
+            check_response = self.session.get(
+                f"{self.base_url}/conversation/session/{self.test_session_id}",
+                timeout=TIMEOUT
+            )
+            
+            if check_response.status_code != 200:
+                self.log_test(test_name, "FAIL", "Session doesn't exist to clear")
+                return
+            
+            # Clear the session
+            response = self.session.delete(
+                f"{self.base_url}/conversation/session/{self.test_session_id}",
+                timeout=TIMEOUT
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                
+                # Verify session is deleted
+                verify_response = self.session.get(
+                    f"{self.base_url}/conversation/session/{self.test_session_id}",
+                    timeout=TIMEOUT
+                )
+                
+                checks = {
+                    "Returns confirmation": 'message' in data,
+                    "Session ID in response": data.get('session_id') == self.test_session_id,
+                    "Session no longer retrievable": verify_response.status_code == 404
+                }
+                
+                passed_checks = sum(checks.values())
+                
+                if passed_checks >= 2:
+                    self.log_test(test_name, "PASS", 
+                                "Session cleared successfully")
+                else:
+                    failed_checks = [k for k, v in checks.items() if not v]
+                    self.log_test(test_name, "FAIL", 
+                                f"Clear session issues: {failed_checks}")
+            else:
+                self.log_test(test_name, "FAIL", f"HTTP {response.status_code}: {response.text}")
+                
+        except Exception as e:
+            self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
+    
     def run_all_tests(self):
         """Run all backend tests for Phase 4"""
         print("=" * 80)
