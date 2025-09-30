@@ -67,19 +67,24 @@ class SimpleKBTester:
                 print(f"Checks: {checks}")
                 passed_checks = sum(checks.values())
                 print(f"Passed checks: {passed_checks}")
+                print(f"About to check if passed_checks >= 4")
                 
                 if passed_checks >= 4:
+                    print("Inside the success block")
                     # Store entry_id for subsequent tests
                     self.test_entry_id = data['entry_id']
                     print(f"Entry ID: {data['entry_id']}")
                     print(f"Entry ID type: {type(data['entry_id'])}")
                     
+                    print("About to create entry_preview")
                     # This is the line that might be causing issues
                     entry_preview = str(data['entry_id'])[:8] if data['entry_id'] else "unknown"
                     print(f"Entry preview: {entry_preview}")
                     
+                    print("About to call log_test")
                     self.log_test(test_name, "PASS", 
                                 f"Knowledge entry created successfully. ID: {entry_preview}...")
+                    print("log_test completed")
                 else:
                     failed_checks = [k for k, v in checks.items() if not v]
                     self.log_test(test_name, "FAIL", 
