@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import './App.css';
+import '../App.css';
 import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload, MessageSquarePlus } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
-function App() {
+function MainApp() {
   const [activeTab, setActiveTab] = useState('text');
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('english'); // Default to English
