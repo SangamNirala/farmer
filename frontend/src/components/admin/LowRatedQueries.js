@@ -7,7 +7,7 @@ function LowRatedQueries({ lowRatedQueries }) {
   if (!lowRatedQueries || !lowRatedQueries.low_rated_queries || lowRatedQueries.low_rated_queries.length === 0) {
     return (
       <div className="bg-white rounded-2xl shadow-lg p-6">
-        <h2 className="text-xl font-bold text-gray-800 mb-4">⚠️ Low-Rated Queries (Rating < 3)</h2>
+        <h2 className="text-xl font-bold text-gray-800 mb-4">⚠️ Low-Rated Queries (Rating &lt; 3)</h2>
         <div className="text-gray-500 text-center py-12">
           <AlertTriangle className="w-12 h-12 mx-auto mb-2 opacity-50" />
           <p>No low-rated queries found. Great job!</p>
