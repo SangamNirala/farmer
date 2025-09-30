@@ -325,14 +325,14 @@ Guidelines:
             "transcription": response,
             "audio_size": audio_size,
             "mime_type": mime_type,
-            "model": "gemini-2.5-pro-preview-05-06",
+            "model": "gemini-2.0-flash",
             "timestamp": datetime.utcnow()
         }
         await db.gemini_tests.insert_one(test_result)
         
         return AudioTranscriptionResponse(
             transcription=response,
-            model_used="gemini-2.5-pro-preview-05-06",
+            model_used="gemini-2.0-flash",
             audio_size=audio_size
         )
         
