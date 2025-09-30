@@ -145,14 +145,16 @@ class KrishiBackendTester:
         test_name = "Image Analysis with Enhanced Prompt"
         
         try:
-            # Create a simple test image (placeholder)
+            # Create a proper test image using PIL
+            from PIL import Image
             import base64
             from io import BytesIO
             
-            # Create a minimal test image data (1x1 pixel PNG)
-            test_image_data = base64.b64decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChAGA4nEKtAAAAABJRU5ErkJggg=="
-            )
+            # Create a simple 100x100 green image (simulating a crop leaf)
+            img = Image.new('RGB', (100, 100), color='green')
+            buffer = BytesIO()
+            img.save(buffer, format='JPEG')
+            test_image_data = buffer.getvalue()
             
             files = {
                 'image': ('test_crop.png', test_image_data, 'image/png')
