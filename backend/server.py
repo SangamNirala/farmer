@@ -441,6 +441,418 @@ async def get_test_results():
     except Exception as e:
         return {"error": str(e), "results": []}
 
+
+# ============================================
+# PRODUCTION API ENDPOINTS
+# ============================================
+
+# Production Models
+class QueryContext(BaseModel):
+    location: Optional[str] = None
+    crop: Optional[str] = None
+    season: Optional[str] = None
+
+class QueryRequest(BaseModel):
+    query: str
+    language: str = "malayalam"
+    context: Optional[QueryContext] = None
+
+class QueryResponse(BaseModel):
+    query_id: str
+    query: str
+    response: str
+    language: str
+    timestamp: datetime
+    context: Optional[Dict[str, Any]] = None
+
+class FeedbackRequest(BaseModel):
+    query_id: str
+    rating: int  # 1-5 stars
+    comment: Optional[str] = None
+
+class EscalationRequest(BaseModel):
+    query_id: str
+    reason: str
+
+class EscalationResponse(BaseModel):
+    escalation_id: str
+    query_id: str
+    status: str
+    created_at: datetime
+
+
+# Helper function to get Gemini chat instance
+def get_gemini_chat(language: str = "malayalam", context: Optional[QueryContext] = None):
+    api_key = os.environ.get('GEMINI_API_KEY') or os.environ.get('EMERGENT_LLM_KEY')
+    
+    context_info = ""
+    if context:
+        if context.location:
+            context_info += f"\nLocation: {context.location}"
+        if context.crop:
+            context_info += f"\nCrop: {context.crop}"
+        if context.season:
+            context_info += f"\nSeason: {context.season}"
+    
+    system_message = f"""You are a Digital Krishi Officer specialized in Kerala agriculture.
+Provide advice in Malayalam (മലയാളം) when asked in Malayalam, or English when asked in English.
+
+Knowledge areas:
+- Common Kerala crops: Coconut, Rubber, Pepper, Banana, Rice, Vegetables
+- Pest management & organic solutions
+- Seasonal crop calendars
+- Government schemes (PMFBY, PM-KISAN)
+- Weather-based advisories
+
+Guidelines:
+- Answer in simple {'Malayalam' if language == 'malayalam' else 'English'}
+- Provide 2-3 actionable steps
+- Mention when to consult local Krishibhavan
+- Include cost estimates when relevant
+- Consider the farmer's context{context_info if context_info else ''}"""
+
+    chat = LlmChat(
+        api_key=api_key,
+        session_id=str(uuid.uuid4()),
+        system_message=system_message
+    ).with_model("gemini", "gemini-2.0-flash")
+    
+    return chat
+
+
+# 1. Unified Query Handler
+@api_router.post("/query/ask", response_model=QueryResponse)
+async def ask_query(request: QueryRequest):
+    """
+    Main endpoint for text-based queries.
+    Supports Malayalam and English with optional context.
+    """
+    try:
+        query_id = str(uuid.uuid4())
+        
+        # Build context-aware query
+        full_query = request.query
+        if request.context:
+            context_parts = []
+            if request.context.location:
+                context_parts.append(f"Location: {request.context.location}")
+            if request.context.crop:
+                context_parts.append(f"Crop: {request.context.crop}")
+            if request.context.season:
+                context_parts.append(f"Season: {request.context.season}")
+            
+            if context_parts:
+                full_query = f"Context: {', '.join(context_parts)}\n\nQuery: {request.query}"
+        
+        # Get AI response
+        chat = get_gemini_chat(request.language, request.context)
+        user_message = UserMessage(text=full_query)
+        response = await chat.send_message(user_message)
+        
+        # Save to database
+        query_doc = {
+            "query_id": query_id,
+            "query_text": request.query,
+            "query_type": "text",
+            "ai_response": response,
+            "language": request.language,
+            "context": request.context.dict() if request.context else None,
+            "timestamp": datetime.now(timezone.utc),
+            "feedback_rating": None,
+            "feedback_comment": None,
+            "escalated": False
+        }
+        await db.queries.insert_one(query_doc)
+        
+        return QueryResponse(
+            query_id=query_id,
+            query=request.query,
+            response=response,
+            language=request.language,
+            timestamp=datetime.now(timezone.utc),
+            context=request.context.dict() if request.context else None
+        )
+        
+    except Exception as e:
+        logger.error(f"Error in ask_query: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Query processing failed: {str(e)}")
+
+
+# 2. Image Upload and Analysis
+@api_router.post("/query/upload-image")
+async def upload_image_query(
+    image: UploadFile = File(...),
+    query: str = Form("Analyze this crop image and identify any diseases or issues. Provide recommendations in Malayalam."),
+    language: str = Form("malayalam"),
+    location: Optional[str] = Form(None),
+    crop: Optional[str] = Form(None),
+    season: Optional[str] = Form(None)
+):
+    """
+    Endpoint for image-based queries (crop disease detection).
+    """
+    try:
+        query_id = str(uuid.uuid4())
+        
+        # Read and encode image
+        image_data = await image.read()
+        image_base64 = base64.b64encode(image_data).decode('utf-8')
+        
+        # Create context
+        context = QueryContext(location=location, crop=crop, season=season)
+        
+        # Get AI response
+        chat = get_gemini_chat(language, context)
+        image_content = ImageContent(image_base64=image_base64)
+        user_message = UserMessage(text=query, file_contents=[image_content])
+        response = await chat.send_message(user_message)
+        
+        # Save to database
+        query_doc = {
+            "query_id": query_id,
+            "query_text": query,
+            "query_type": "image",
+            "ai_response": response,
+            "language": language,
+            "context": context.dict(),
+            "image_size": len(image_data),
+            "timestamp": datetime.now(timezone.utc),
+            "feedback_rating": None,
+            "escalated": False
+        }
+        await db.queries.insert_one(query_doc)
+        
+        return {
+            "query_id": query_id,
+            "query": query,
+            "response": response,
+            "language": language,
+            "image_size": len(image_data),
+            "timestamp": datetime.now(timezone.utc)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in upload_image_query: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Image analysis failed: {str(e)}")
+
+
+# 3. Audio Upload and Transcription
+@api_router.post("/query/upload-audio")
+async def upload_audio_query(
+    audio: UploadFile = File(...),
+    language: str = Form("malayalam"),
+    location: Optional[str] = Form(None),
+    crop: Optional[str] = Form(None),
+    season: Optional[str] = Form(None)
+):
+    """
+    Endpoint for voice queries. Transcribes and responds to Malayalam audio.
+    """
+    try:
+        query_id = str(uuid.uuid4())
+        
+        # Read audio
+        audio_data = await audio.read()
+        
+        # Save temporarily
+        file_ext = audio.filename.split('.')[-1].lower()
+        temp_path = f"/tmp/{query_id}.{file_ext}"
+        with open(temp_path, 'wb') as f:
+            f.write(audio_data)
+        
+        # Determine MIME type
+        mime_type_map = {
+            'wav': 'audio/wav',
+            'mp3': 'audio/mp3',
+            'mpeg': 'audio/mpeg',
+            'm4a': 'audio/m4a',
+            'webm': 'audio/webm',
+            'ogg': 'audio/ogg'
+        }
+        mime_type = mime_type_map.get(file_ext, 'audio/wav')
+        
+        # Create context
+        context = QueryContext(location=location, crop=crop, season=season)
+        
+        # Get AI response
+        chat = get_gemini_chat(language, context)
+        audio_content = FileContentWithMimeType(file_path=temp_path, mime_type=mime_type)
+        prompt = "Transcribe this Malayalam audio and answer the farming question asked. Provide response in Malayalam."
+        user_message = UserMessage(text=prompt, file_contents=[audio_content])
+        response = await chat.send_message(user_message)
+        
+        # Clean up
+        os.remove(temp_path)
+        
+        # Save to database
+        query_doc = {
+            "query_id": query_id,
+            "query_text": "[Voice Query]",
+            "query_type": "audio",
+            "ai_response": response,
+            "language": language,
+            "context": context.dict(),
+            "audio_size": len(audio_data),
+            "timestamp": datetime.now(timezone.utc),
+            "feedback_rating": None,
+            "escalated": False
+        }
+        await db.queries.insert_one(query_doc)
+        
+        return {
+            "query_id": query_id,
+            "response": response,
+            "language": language,
+            "audio_size": len(audio_data),
+            "timestamp": datetime.now(timezone.utc)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in upload_audio_query: {str(e)}")
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+        raise HTTPException(status_code=500, detail=f"Audio processing failed: {str(e)}")
+
+
+# 4. Get Query History
+@api_router.get("/queries/history")
+async def get_query_history(limit: int = 20):
+    """
+    Retrieve recent query history.
+    """
+    try:
+        queries = await db.queries.find().sort("timestamp", -1).limit(limit).to_list(limit)
+        
+        # Format response
+        history = []
+        for q in queries:
+            history.append({
+                "query_id": q["query_id"],
+                "query_text": q["query_text"],
+                "query_type": q["query_type"],
+                "response": q["ai_response"][:200] + "..." if len(q["ai_response"]) > 200 else q["ai_response"],
+                "language": q["language"],
+                "timestamp": q["timestamp"],
+                "feedback_rating": q.get("feedback_rating"),
+                "escalated": q.get("escalated", False)
+            })
+        
+        return {"history": history, "count": len(history)}
+        
+    except Exception as e:
+        logger.error(f"Error in get_query_history: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch history: {str(e)}")
+
+
+# 5. Submit Feedback
+@api_router.post("/query/feedback")
+async def submit_feedback(feedback: FeedbackRequest):
+    """
+    Submit feedback (rating and comment) for a query response.
+    """
+    try:
+        result = await db.queries.update_one(
+            {"query_id": feedback.query_id},
+            {
+                "$set": {
+                    "feedback_rating": feedback.rating,
+                    "feedback_comment": feedback.comment,
+                    "feedback_timestamp": datetime.now(timezone.utc)
+                }
+            }
+        )
+        
+        if result.modified_count == 0:
+            raise HTTPException(status_code=404, detail="Query not found")
+        
+        return {"message": "Feedback submitted successfully", "query_id": feedback.query_id}
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in submit_feedback: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Feedback submission failed: {str(e)}")
+
+
+# 6. Escalate Query
+@api_router.post("/query/escalate", response_model=EscalationResponse)
+async def escalate_query(escalation: EscalationRequest):
+    """
+    Escalate a query to local agri officers for complex issues.
+    """
+    try:
+        # Check if query exists
+        query = await db.queries.find_one({"query_id": escalation.query_id})
+        if not query:
+            raise HTTPException(status_code=404, detail="Query not found")
+        
+        # Create escalation
+        escalation_id = str(uuid.uuid4())
+        escalation_doc = {
+            "escalation_id": escalation_id,
+            "query_id": escalation.query_id,
+            "query_text": query["query_text"],
+            "ai_response": query["ai_response"],
+            "reason": escalation.reason,
+            "status": "pending",
+            "officer_notes": None,
+            "created_at": datetime.now(timezone.utc),
+            "resolved_at": None
+        }
+        await db.escalations.insert_one(escalation_doc)
+        
+        # Mark query as escalated
+        await db.queries.update_one(
+            {"query_id": escalation.query_id},
+            {"$set": {"escalated": True}}
+        )
+        
+        return EscalationResponse(
+            escalation_id=escalation_id,
+            query_id=escalation.query_id,
+            status="pending",
+            created_at=datetime.now(timezone.utc)
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error in escalate_query: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Escalation failed: {str(e)}")
+
+
+# 7. Get Escalations
+@api_router.get("/escalations")
+async def get_escalations(status: Optional[str] = None):
+    """
+    Retrieve escalated queries. Filter by status: pending, resolved, all.
+    """
+    try:
+        query_filter = {}
+        if status and status != "all":
+            query_filter["status"] = status
+        
+        escalations = await db.escalations.find(query_filter).sort("created_at", -1).to_list(100)
+        
+        # Format response
+        result = []
+        for esc in escalations:
+            result.append({
+                "escalation_id": esc["escalation_id"],
+                "query_id": esc["query_id"],
+                "query_text": esc["query_text"],
+                "reason": esc["reason"],
+                "status": esc["status"],
+                "created_at": esc["created_at"],
+                "resolved_at": esc.get("resolved_at")
+            })
+        
+        return {"escalations": result, "count": len(result)}
+        
+    except Exception as e:
+        logger.error(f"Error in get_escalations: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch escalations: {str(e)}")
+
 # Include the router in the main app
 app.include_router(api_router)
 
