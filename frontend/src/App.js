@@ -205,17 +205,37 @@ function App() {
             <div className="logo-icon">🌾</div>
             <div>
               <h1 className="logo-title">Digital Krishi Officer</h1>
-              <p className="logo-subtitle">നിങ്ങളുടെ ഡിജിറ്റൽ കൃഷി ഉപദേഷ്ടാവ്</p>
+              <p className="logo-subtitle">
+                {language === 'malayalam' ? 'നിങ്ങളുടെ ഡിജിറ്റൽ കൃഷി ഉപദേഷ്ടാവ്' : 'Your Digital Agriculture Advisor'}
+              </p>
             </div>
           </div>
-          <button 
-            className="history-btn"
-            onClick={() => setShowHistory(!showHistory)}
-            data-testid="history-toggle-btn"
-          >
-            <History size={20} />
-            <span>{language === 'malayalam' ? 'ചരിത്രം' : 'History'}</span>
-          </button>
+          <div className="header-actions">
+            <div className="language-switcher">
+              <button
+                className={`lang-btn ${language === 'english' ? 'active' : ''}`}
+                onClick={() => setLanguage('english')}
+                data-testid="lang-english-btn"
+              >
+                English
+              </button>
+              <button
+                className={`lang-btn ${language === 'malayalam' ? 'active' : ''}`}
+                onClick={() => setLanguage('malayalam')}
+                data-testid="lang-malayalam-btn"
+              >
+                മലയാളം
+              </button>
+            </div>
+            <button 
+              className="history-btn"
+              onClick={() => setShowHistory(!showHistory)}
+              data-testid="history-toggle-btn"
+            >
+              <History size={20} />
+              <span>{language === 'malayalam' ? 'ചരിത്രം' : 'History'}</span>
+            </button>
+          </div>
         </div>
       </header>
 
