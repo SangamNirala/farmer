@@ -147,7 +147,7 @@ Guidelines:
             query=request.query,
             response=response,
             language=request.language,
-            model_used="gemini-2.5-pro-preview-05-06"
+            model_used="gemini-2.0-flash"
         )
         
     except Exception as e:
