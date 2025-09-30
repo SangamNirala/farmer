@@ -317,16 +317,6 @@ function App() {
                 <option value="">{language === 'malayalam' ? 'സീസൺ' : 'Season'}</option>
                 {seasons.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-              
-              <select 
-                value={language} 
-                onChange={(e) => setLanguage(e.target.value)}
-                className="context-input"
-                data-testid="language-select"
-              >
-                <option value="malayalam">മലയാളം</option>
-                <option value="english">English</option>
-              </select>
             </div>
           </div>
 
