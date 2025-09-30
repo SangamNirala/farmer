@@ -343,8 +343,9 @@ class KrishiBackendTester:
                 if passed_checks >= 4:
                     # Store session_id for subsequent tests
                     self.test_session_id = data['session_id']
+                    session_preview = str(data['session_id'])[:8] if data['session_id'] else "unknown"
                     self.log_test(test_name, "PASS", 
-                                f"Session created successfully. ID: {data['session_id'][:8]}...")
+                                f"Session created successfully. ID: {session_preview}...")
                 else:
                     failed_checks = [k for k, v in checks.items() if not v]
                     self.log_test(test_name, "FAIL", 
