@@ -1383,6 +1383,149 @@ async def ask_with_conversation(request: QueryRequest, session_id: Optional[str]
         raise HTTPException(status_code=500, detail=f"Query processing failed: {str(e)}")
 
 
+
+# ============================================
+# WEATHER INTEGRATION ENDPOINTS
+# ============================================
+
+class WeatherResponse(BaseModel):
+    """Response model for current weather"""
+    district: str
+    temperature: float
+    feels_like: float
+    humidity: int
+    conditions: str
+    description: str
+    wind_speed: float
+    rain_1h: float
+    timestamp: str
+    agricultural_advice: Optional[str] = None
+
+class ForecastDay(BaseModel):
+    """Daily forecast model"""
+    date: str
+    day_name: str
+    temp_min: float
+    temp_max: float
+    temp_avg: float
+    humidity_avg: int
+    conditions: str
+    rain_expected: bool
+    rain_amount: float
+    rain_probability: int
+
+class ForecastResponse(BaseModel):
+    """Response model for weather forecast"""
+    district: str
+    forecast: List[ForecastDay]
+
+
+@api_router.get("/weather/current/{district}", response_model=WeatherResponse)
+async def get_current_weather(district: str):
+    """
+    Get current weather for a Kerala district.
+    Supports all 14 Kerala districts and common aliases.
+    
+    Examples:
+    - /api/weather/current/Thrissur
+    - /api/weather/current/Kochi (returns Ernakulam)
+    - /api/weather/current/Trivandrum (returns Thiruvananthapuram)
+    """
+    try:
+        weather = await weather_service.get_current_weather(district)
+        
+        if not weather:
+            raise HTTPException(
+                status_code=404, 
+                detail=f"Weather data not available for district: {district}. "
+                       f"Supported districts: {', '.join(list(weather_service.KERALA_DISTRICTS.keys())[:5])}..."
+            )
+        
+        # Add agricultural advice context
+        agricultural_advice = weather_service.get_agricultural_advice_context(weather)
+        
+        return WeatherResponse(
+            district=weather["district"],
+            temperature=weather["temperature"],
+            feels_like=weather["feels_like"],
+            humidity=weather["humidity"],
+            conditions=weather["conditions"],
+            description=weather["description"],
+            wind_speed=weather["wind_speed"],
+            rain_1h=weather["rain_1h"],
+            timestamp=weather["timestamp"],
+            agricultural_advice=agricultural_advice if agricultural_advice else None
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching weather for {district}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch weather: {str(e)}")
+
+
+@api_router.get("/weather/forecast/{district}", response_model=ForecastResponse)
+async def get_weather_forecast(district: str, days: int = 7):
+    """
+    Get weather forecast for a Kerala district.
+    
+    Parameters:
+    - district: Kerala district name (or alias)
+    - days: Number of forecast days (1-7, default: 7)
+    
+    Returns 7-day weather forecast with temperature, rain probability, and conditions.
+    """
+    try:
+        if days < 1 or days > 7:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 7")
+        
+        # Normalize district name first
+        normalized_district = weather_service.normalize_district_name(district)
+        if not normalized_district:
+            raise HTTPException(
+                status_code=404,
+                detail=f"District '{district}' not found. Supported districts: {', '.join(list(weather_service.KERALA_DISTRICTS.keys())[:5])}..."
+            )
+        
+        forecast = await weather_service.get_forecast(district, days)
+        
+        if not forecast:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Weather forecast not available for {district}. Please try again later."
+            )
+        
+        forecast_days = [ForecastDay(**day) for day in forecast]
+        
+        return ForecastResponse(
+            district=normalized_district,
+            forecast=forecast_days
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error fetching forecast for {district}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch forecast: {str(e)}")
+
+
+@api_router.get("/weather/districts")
+async def get_kerala_districts():
+    """
+    Get list of all supported Kerala districts with coordinates.
+    Useful for dropdown menus and location selection.
+    """
+    return {
+        "districts": [
+            {
+                "name": name,
+                "coordinates": coords,
+                "aliases": [alias for alias, district in weather_service.DISTRICT_ALIASES.items() if district == name]
+            }
+            for name, coords in weather_service.KERALA_DISTRICTS.items()
+        ],
+        "total": len(weather_service.KERALA_DISTRICTS)
+    }
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
