@@ -2147,7 +2147,7 @@ async def get_review_queue(
     try:
         # Find queries with low ratings
         query_filter = {
-            "feedback.rating": {"$lte": rating_threshold, "$exists": True}
+            "feedback_rating": {"$lte": rating_threshold, "$exists": True}
         }
         
         queries = await db.queries.find(query_filter).sort("timestamp", -1).skip(offset).limit(limit).to_list(limit)
