@@ -677,15 +677,41 @@ class KrishiBackendTester:
             self.log_test(test_name, "FAIL", f"Exception: {str(e)}")
     
     def run_all_tests(self):
-        """Run all backend tests for Phase 4"""
+        """Run all backend tests including Multi-Turn Conversation Support"""
         print("=" * 80)
-        print("DIGITAL KRISHI OFFICER - PHASE 4 BACKEND TESTING")
-        print("Testing: Enhanced Prompt Engineering & AI Intelligence Layer")
+        print("DIGITAL KRISHI OFFICER - MULTI-TURN CONVERSATION TESTING")
+        print("Testing: Session-based multi-turn conversations + Enhanced AI")
         print("=" * 80)
         
-        # Test sequence
+        # Test sequence - API connectivity first
         self.test_api_connectivity()
         time.sleep(1)
+        
+        # Multi-turn conversation tests (HIGH PRIORITY)
+        print("\n🔄 MULTI-TURN CONVERSATION TESTS")
+        print("-" * 50)
+        
+        self.test_create_session()
+        time.sleep(2)
+        
+        self.test_multi_turn_conversation()
+        time.sleep(2)
+        
+        self.test_session_history()
+        time.sleep(2)
+        
+        self.test_context_memory_extended()
+        time.sleep(2)
+        
+        self.test_active_sessions()
+        time.sleep(2)
+        
+        self.test_clear_session()
+        time.sleep(2)
+        
+        # Enhanced AI tests (existing functionality)
+        print("\n🧠 ENHANCED AI INTELLIGENCE TESTS")
+        print("-" * 50)
         
         self.test_enhanced_text_query_malayalam()
         time.sleep(2)
@@ -703,23 +729,52 @@ class KrishiBackendTester:
         
         # Summary
         print("\n" + "=" * 80)
-        print("TEST SUMMARY")
+        print("TEST SUMMARY - MULTI-TURN CONVERSATION SUPPORT")
         print("=" * 80)
         
         passed = sum(1 for result in self.test_results if result['status'] == 'PASS')
         failed = sum(1 for result in self.test_results if result['status'] == 'FAIL')
         total = len(self.test_results)
         
-        print(f"Total Tests: {total}")
-        print(f"Passed: {passed} ✅")
-        print(f"Failed: {failed} ❌")
-        print(f"Success Rate: {(passed/total)*100:.1f}%")
+        # Categorize results
+        conversation_tests = [r for r in self.test_results if any(keyword in r['test_name'].lower() for keyword in ['session', 'conversation', 'context memory', 'active sessions', 'clear session'])]
+        ai_tests = [r for r in self.test_results if r not in conversation_tests]
+        
+        conv_passed = sum(1 for r in conversation_tests if r['status'] == 'PASS')
+        conv_total = len(conversation_tests)
+        ai_passed = sum(1 for r in ai_tests if r['status'] == 'PASS')
+        ai_total = len(ai_tests)
+        
+        print(f"📊 OVERALL RESULTS:")
+        print(f"   Total Tests: {total}")
+        print(f"   Passed: {passed} ✅")
+        print(f"   Failed: {failed} ❌")
+        print(f"   Success Rate: {(passed/total)*100:.1f}%")
+        
+        print(f"\n🔄 MULTI-TURN CONVERSATION:")
+        print(f"   Tests: {conv_total}")
+        print(f"   Passed: {conv_passed} ✅")
+        print(f"   Success Rate: {(conv_passed/conv_total)*100:.1f}%" if conv_total > 0 else "   No tests")
+        
+        print(f"\n🧠 ENHANCED AI:")
+        print(f"   Tests: {ai_total}")
+        print(f"   Passed: {ai_passed} ✅")
+        print(f"   Success Rate: {(ai_passed/ai_total)*100:.1f}%" if ai_total > 0 else "   No tests")
         
         if failed > 0:
-            print("\nFAILED TESTS:")
+            print(f"\n❌ FAILED TESTS ({failed}):")
             for result in self.test_results:
                 if result['status'] == 'FAIL':
-                    print(f"  ❌ {result['test_name']}: {result['details']}")
+                    print(f"   ❌ {result['test_name']}: {result['details']}")
+        
+        # Critical success criteria check
+        critical_tests = ['Create Session', 'Multi-Turn Conversation', 'Extended Context Memory (3+ turns)']
+        critical_passed = sum(1 for r in self.test_results if r['test_name'] in critical_tests and r['status'] == 'PASS')
+        
+        print(f"\n🎯 CRITICAL SUCCESS CRITERIA:")
+        print(f"   Session creation: {'✅' if any(r['test_name'] == 'Create Session' and r['status'] == 'PASS' for r in self.test_results) else '❌'}")
+        print(f"   Multi-turn context: {'✅' if any(r['test_name'] == 'Multi-Turn Conversation' and r['status'] == 'PASS' for r in self.test_results) else '❌'}")
+        print(f"   Extended memory: {'✅' if any(r['test_name'] == 'Extended Context Memory (3+ turns)' and r['status'] == 'PASS' for r in self.test_results) else '❌'}")
         
         return passed, failed, total
 
