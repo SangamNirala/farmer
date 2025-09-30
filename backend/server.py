@@ -2163,11 +2163,11 @@ async def get_review_queue(
             if not existing_review:
                 review_queue.append({
                     "query_id": query["query_id"],
-                    "query": query["query"],
-                    "response": query["response"],
+                    "query": query["query_text"],
+                    "response": query["ai_response"],
                     "language": query["language"],
-                    "rating": query.get("feedback", {}).get("rating", 0),
-                    "feedback_comment": query.get("feedback", {}).get("comment", ""),
+                    "rating": query.get("feedback_rating", 0),
+                    "feedback_comment": query.get("feedback_comment", ""),
                     "context": query.get("context", {}),
                     "timestamp": query["timestamp"],
                     "has_expert_review": False
