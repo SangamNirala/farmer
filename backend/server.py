@@ -1557,11 +1557,11 @@ async def get_kerala_districts():
             {
                 "name": name,
                 "coordinates": coords,
-                "aliases": [alias for alias, district in weather_service.DISTRICT_ALIASES.items() if district == name]
+                "aliases": [alias for alias, district in DISTRICT_ALIASES.items() if district == name]
             }
-            for name, coords in weather_service.KERALA_DISTRICTS.items()
+            for name, coords in KERALA_DISTRICTS.items()
         ],
-        "total": len(weather_service.KERALA_DISTRICTS)
+        "total": len(KERALA_DISTRICTS)
     }
 
 
