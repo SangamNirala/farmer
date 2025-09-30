@@ -690,4 +690,17 @@ body {
     gap: 12px;
     align-items: stretch;
   }
+
+  .header-content {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .logo-section {
+    width: 100%;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
 }
