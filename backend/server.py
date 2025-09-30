@@ -1341,8 +1341,8 @@ async def ask_with_conversation(request: QueryRequest, session_id: Optional[str]
             }
             await db.conversations.insert_one(session)
         
-        # Build context-aware query
-        full_query = build_context_aware_query(request.query, request.context)
+        # Build context-aware query with LIVE WEATHER integration
+        full_query = await build_context_aware_query(request.query, request.context, include_weather=True)
         
         # Initialize chat with session history
         api_key = os.environ.get('GEMINI_API_KEY') or os.environ.get('EMERGENT_LLM_KEY')
