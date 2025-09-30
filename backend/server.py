@@ -263,15 +263,8 @@ async def test_gemini_audio(
         with open(temp_path, 'wb') as f:
             f.write(audio_data)
         
-        # Initialize Gemini chat
-        system_message = """You are a Digital Krishi Officer who helps farmers.
-Listen to Malayalam audio queries and provide helpful responses.
-
-Guidelines:
-- Transcribe the audio accurately
-- Understand the farming question
-- Provide clear Malayalam responses
-- Give practical, actionable advice"""
+        # Initialize Gemini chat with Phase 4 enhanced system prompt
+        system_message = build_enhanced_system_prompt("malayalam", None)
 
         chat = LlmChat(
             api_key=api_key,
