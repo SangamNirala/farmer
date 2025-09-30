@@ -174,16 +174,8 @@ async def test_gemini_vision(
         # Convert to base64
         image_base64 = base64.b64encode(image_data).decode('utf-8')
         
-        # Initialize Gemini chat
-        system_message = """You are an expert agricultural pathologist and Digital Krishi Officer.
-Analyze crop images and provide diagnosis in Malayalam.
-
-Guidelines:
-- Identify the crop type
-- Detect diseases, pests, or nutrient deficiencies
-- Provide Malayalam names of diseases
-- Suggest immediate remedial actions
-- Recommend organic and chemical solutions with costs"""
+        # Initialize Gemini chat with Phase 4 enhanced system prompt
+        system_message = build_enhanced_system_prompt("malayalam", None)
 
         chat = LlmChat(
             api_key=api_key,
