@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import './App.css';
-import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload } from 'lucide-react';
+import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload, MessageSquarePlus } from 'lucide-react';
 
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
@@ -21,6 +21,10 @@ function App() {
   const [audioBlob, setAudioBlob] = useState(null);
   const [mediaRecorder, setMediaRecorder] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  
+  // Multi-turn conversation state
+  const [sessionId, setSessionId] = useState(null);
+  const [conversationMessages, setConversationMessages] = useState([]);
 
   const districts = ['Thiruvananthapuram', 'Kollam', 'Pathanamthitta', 'Alappuzha', 'Kottayam', 'Idukki', 'Ernakulam', 'Thrissur', 'Palakkad', 'Malappuram', 'Kozhikode', 'Wayanad', 'Kannur', 'Kasaragod'];
   const crops = ['Coconut', 'Rubber', 'Pepper', 'Banana', 'Rice', 'Vegetables', 'Cardamom', 'Coffee', 'Tea', 'Cashew'];
