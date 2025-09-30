@@ -318,6 +318,14 @@ function MainApp() {
             </div>
             <button 
               className="history-btn"
+              onClick={() => navigate('/admin')}
+              data-testid="admin-btn"
+            >
+              <BarChart3 size={20} />
+              <span>{language === 'malayalam' ? 'അഡ്മിൻ' : 'Admin'}</span>
+            </button>
+            <button 
+              className="history-btn"
               onClick={() => setShowHistory(!showHistory)}
               data-testid="history-toggle-btn"
             >
