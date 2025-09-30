@@ -57,11 +57,11 @@ class SimpleKBTester:
                 print(f"Response keys: {data.keys() if isinstance(data, dict) else 'Not a dict'}")
                 
                 checks = {
-                    "Returns entry_id": 'entry_id' in data and data['entry_id'],
-                    "Returns message": 'message' in data,
-                    "Returns entry data": 'entry' in data,
-                    "Entry ID is UUID": len(data.get('entry_id', '')) > 30,
-                    "Entry has all fields": all(field in data.get('entry', {}) for field in ['category', 'crop', 'topic', 'malayalam_name'])
+                    "Returns entry_id": bool('entry_id' in data and data['entry_id']),
+                    "Returns message": bool('message' in data),
+                    "Returns entry data": bool('entry' in data),
+                    "Entry ID is UUID": bool(len(data.get('entry_id', '')) > 30),
+                    "Entry has all fields": bool(all(field in data.get('entry', {}) for field in ['category', 'crop', 'topic', 'malayalam_name']))
                 }
                 
                 print(f"Checks: {checks}")
