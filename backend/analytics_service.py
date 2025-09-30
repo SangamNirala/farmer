@@ -636,13 +636,13 @@ class AnalyticsService:
                 text_lower = query["query_text"].lower().strip()
                 if text_lower in query_groups:
                     query_groups[text_lower]["count"] += 1
-                    if query["avg_rating"] > 0:
+                    if query["avg_rating"] and query["avg_rating"] > 0:
                         query_groups[text_lower]["ratings"].append(query["avg_rating"])
                 else:
                     query_groups[text_lower] = {
                         "query_text": query["query_text"],
                         "count": 1,
-                        "ratings": [query["avg_rating"]] if query["avg_rating"] > 0 else [],
+                        "ratings": [query["avg_rating"]] if (query["avg_rating"] and query["avg_rating"] > 0) else [],
                         "language": query["language"]
                     }
             
