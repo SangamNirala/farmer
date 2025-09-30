@@ -710,10 +710,11 @@ def build_enhanced_system_prompt(language: str, context: Optional[QueryContext] 
     return full_prompt
 
 
-# Enhanced context injection for query building
-def build_context_aware_query(query: str, context: Optional[QueryContext] = None) -> str:
+# Enhanced context injection for query building with weather integration
+async def build_context_aware_query(query: str, context: Optional[QueryContext] = None, include_weather: bool = True) -> str:
     """
     Build a context-enriched query that provides maximum information to the AI
+    Now includes live weather data for time-sensitive agricultural advice
     """
     if not context:
         return query
@@ -742,6 +743,22 @@ def build_context_aware_query(query: str, context: Optional[QueryContext] = None
             context_parts.append("(Hot and dry period, water stress)")
         elif context.season == "Winter":
             context_parts.append("(Cool season, less pest pressure)")
+    
+    # WEATHER INTEGRATION: Fetch live weather if location provided
+    if include_weather and context.location:
+        try:
+            weather = await weather_service.get_current_weather(context.location)
+            if weather:
+                weather_summary = weather_service.format_weather_for_context(weather)
+                context_parts.append(f"LIVE WEATHER: {weather_summary}")
+                
+                # Add agricultural advice based on weather
+                agri_advice = weather_service.get_agricultural_advice_context(weather)
+                if agri_advice:
+                    context_parts.append(f"Weather Impact: {agri_advice}")
+        except Exception as e:
+            logger.warning(f"Could not fetch weather for {context.location}: {str(e)}")
+            # Continue without weather data if API fails
     
     # Build final query
     if context_parts:
