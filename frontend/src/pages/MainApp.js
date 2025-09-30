@@ -7,6 +7,7 @@ import { Mic, Image, Send, ThumbsUp, ThumbsDown, AlertCircle, History, Upload, M
 const API_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 function MainApp() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('text');
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('english'); // Default to English
