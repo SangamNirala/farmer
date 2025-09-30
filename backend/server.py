@@ -1569,6 +1569,256 @@ async def get_kerala_districts():
     }
 
 
+# ============================================
+# ANALYTICS API ENDPOINTS (PHASE 7)
+# ============================================
+
+@api_router.get("/analytics/overview")
+async def get_analytics_overview(days: int = 30):
+    """
+    Get comprehensive overview metrics for the dashboard.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    
+    Returns:
+    - Total queries, average rating, escalation rate, query trends, etc.
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        
+        metrics = await analytics_service.get_overview_metrics(days=days)
+        return metrics
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting overview metrics: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get analytics: {str(e)}")
+
+
+@api_router.get("/analytics/feedback-summary")
+async def get_analytics_feedback(days: int = 30):
+    """
+    Get detailed feedback summary with rating distribution and comments.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    
+    Returns:
+    - Rating distribution, average ratings by query type, recent comments
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        
+        feedback = await analytics_service.get_feedback_summary(days=days)
+        return feedback
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting feedback summary: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get feedback: {str(e)}")
+
+
+@api_router.get("/analytics/query-patterns")
+async def get_analytics_patterns(days: int = 30, limit: int = 50):
+    """
+    Analyze query patterns, keywords, and common themes.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    - limit: Maximum queries to analyze (default: 50)
+    
+    Returns:
+    - Top keywords, crop mentions, query categories
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        if limit < 10 or limit > 500:
+            raise HTTPException(status_code=400, detail="Limit must be between 10 and 500")
+        
+        patterns = await analytics_service.get_query_patterns(days=days, limit=limit)
+        return patterns
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting query patterns: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to analyze patterns: {str(e)}")
+
+
+@api_router.get("/analytics/low-rated-queries")
+async def get_low_rated_queries(threshold: int = 3, days: int = 30, limit: int = 20):
+    """
+    Get queries with low ratings that need expert review.
+    
+    Parameters:
+    - threshold: Rating threshold (default: 3, shows ratings < 3)
+    - days: Number of days to analyze (default: 30)
+    - limit: Maximum queries to return (default: 20)
+    
+    Returns:
+    - List of low-rated queries with details for expert review
+    """
+    try:
+        if threshold < 1 or threshold > 5:
+            raise HTTPException(status_code=400, detail="Threshold must be between 1 and 5")
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        if limit < 1 or limit > 100:
+            raise HTTPException(status_code=400, detail="Limit must be between 1 and 100")
+        
+        queries = await analytics_service.get_low_rated_queries(
+            threshold=threshold, 
+            days=days, 
+            limit=limit
+        )
+        return queries
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting low-rated queries: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get queries: {str(e)}")
+
+
+@api_router.get("/analytics/escalation-trends")
+async def get_escalation_trends(days: int = 30):
+    """
+    Analyze escalation patterns, trends, and reasons.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    
+    Returns:
+    - Escalation counts, status breakdown, daily trends, top reasons
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        
+        trends = await analytics_service.get_escalation_trends(days=days)
+        return trends
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting escalation trends: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get trends: {str(e)}")
+
+
+@api_router.get("/analytics/district-wise")
+async def get_district_analytics(days: int = 30):
+    """
+    Get district-wise query and performance analytics.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    
+    Returns:
+    - Query counts, ratings, and escalation rates by Kerala district
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        
+        analytics = await analytics_service.get_district_wise_analytics(days=days)
+        return analytics
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting district analytics: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get analytics: {str(e)}")
+
+
+@api_router.get("/analytics/crop-wise")
+async def get_crop_analytics(days: int = 30):
+    """
+    Get crop-wise query and performance analytics.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    
+    Returns:
+    - Query counts, ratings, and escalation rates by crop type
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        
+        analytics = await analytics_service.get_crop_wise_analytics(days=days)
+        return analytics
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting crop analytics: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get analytics: {str(e)}")
+
+
+@api_router.get("/analytics/common-queries")
+async def get_common_queries(days: int = 30, limit: int = 20):
+    """
+    Get most frequently asked queries.
+    
+    Parameters:
+    - days: Number of days to analyze (default: 30)
+    - limit: Maximum queries to return (default: 20)
+    
+    Returns:
+    - List of common queries with frequency counts and ratings
+    """
+    try:
+        if days < 1 or days > 365:
+            raise HTTPException(status_code=400, detail="Days must be between 1 and 365")
+        if limit < 5 or limit > 100:
+            raise HTTPException(status_code=400, detail="Limit must be between 5 and 100")
+        
+        queries = await analytics_service.get_common_queries(days=days, limit=limit)
+        return queries
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting common queries: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to get queries: {str(e)}")
+
+
+@api_router.post("/analytics/calculate-daily")
+async def trigger_daily_calculation():
+    """
+    Manually trigger daily metrics calculation (typically run as scheduled job).
+    This endpoint can be used for testing or manual refresh.
+    
+    Returns:
+    - Calculation status and timestamp
+    """
+    try:
+        result = await analytics_service.calculate_daily_metrics()
+        return result
+    except Exception as e:
+        logger.error(f"Error calculating daily metrics: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to calculate metrics: {str(e)}")
+
+
+@api_router.delete("/analytics/cache/clear")
+async def clear_analytics_cache():
+    """
+    Clear all analytics cache to force fresh calculations.
+    Useful for debugging or after data corrections.
+    
+    Returns:
+    - Number of cache entries deleted
+    """
+    try:
+        result = await db.analytics_cache.delete_many({})
+        return {
+            "message": "Analytics cache cleared",
+            "deleted_count": result.deleted_count,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+    except Exception as e:
+        logger.error(f"Error clearing cache: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to clear cache: {str(e)}")
+
+
 # Include the router in the main app
 app.include_router(api_router)
 
