@@ -117,6 +117,12 @@ function AdminDashboard() {
                 <ArrowLeft className="w-5 h-5" />
                 <span className="font-semibold">Back to App</span>
               </button>
+              <button
+                onClick={() => navigate('/admin/knowledge')}
+                className="flex items-center gap-2 bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition-colors backdrop-blur-sm"
+              >
+                <span className="font-semibold">📚 Knowledge Base</span>
+              </button>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold">📊 Analytics Dashboard</h1>
                 <p className="text-green-100 text-sm mt-1">Digital Krishi Officer - Admin Panel</p>
