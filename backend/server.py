@@ -453,6 +453,36 @@ class EscalationResponse(BaseModel):
 
 
 # ============================================
+# MULTI-TURN CONVERSATION MODELS
+# ============================================
+
+class ConversationMessage(BaseModel):
+    role: str  # "user" or "assistant"
+    content: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    query_type: Optional[str] = None  # "text", "image", "audio"
+    context: Optional[Dict[str, Any]] = None
+
+class SessionCreate(BaseModel):
+    language: str = "malayalam"
+    context: Optional[QueryContext] = None
+
+class SessionResponse(BaseModel):
+    session_id: str
+    created_at: datetime
+    language: str
+    message_count: int
+
+class ConversationHistory(BaseModel):
+    session_id: str
+    messages: List[ConversationMessage]
+    created_at: datetime
+    updated_at: datetime
+    language: str
+    context: Optional[Dict[str, Any]] = None
+
+
+# ============================================
 # PHASE 4: ENHANCED AI INTELLIGENCE LAYER
 # ============================================
 
