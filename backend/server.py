@@ -333,8 +333,8 @@ async def test_gemini_multimodal(
         if not api_key:
             return {"error": "No API key found"}
         
-        system_message = """You are a Digital Krishi Officer with multimodal capabilities.
-Analyze all inputs (text, images, audio) and provide comprehensive advice in Malayalam."""
+        # Use Phase 4 enhanced system prompt
+        system_message = build_enhanced_system_prompt("malayalam", None)
 
         chat = LlmChat(
             api_key=api_key,
