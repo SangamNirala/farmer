@@ -138,7 +138,7 @@ Guidelines:
             "query": request.query,
             "response": response,
             "language": request.language,
-            "model": "gemini-2.5-pro-preview-05-06",
+            "model": "gemini-2.0-flash",
             "timestamp": datetime.utcnow()
         }
         await db.gemini_tests.insert_one(test_result)
