@@ -28,7 +28,7 @@ function LowRatedQueries({ lowRatedQueries }) {
     <>
       <div className="bg-white rounded-2xl shadow-lg p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-gray-800">⚠️ Low-Rated Queries (Rating < 3)</h2>
+          <h2 className="text-xl font-bold text-gray-800">⚠️ Low-Rated Queries (Rating &lt; 3)</h2>
           <span className="text-sm text-red-600 bg-red-100 px-3 py-1 rounded-full font-semibold">
             {lowRatedQueries.low_rated_queries.length} queries need attention
           </span>
