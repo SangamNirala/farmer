@@ -11,6 +11,7 @@ import uuid
 from datetime import datetime, timezone
 import base64
 from emergentintegrations.llm.chat import LlmChat, UserMessage, FileContentWithMimeType, ImageContent
+from weather_service import weather_service
 
 
 ROOT_DIR = Path(__file__).parent
