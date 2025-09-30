@@ -203,7 +203,7 @@ Guidelines:
             api_key=api_key,
             session_id=f"test-vision-{uuid.uuid4()}",
             system_message=system_message
-        ).with_model("gemini", "gemini-2.5-pro-preview-05-06")
+        ).with_model("gemini", "gemini-2.0-flash")
         
         # Create image content
         image_content = ImageContent(image_base64=image_base64)
