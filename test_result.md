@@ -406,11 +406,11 @@ frontend:
 
 metadata:
   created_by: "main_agent"
-  version: "1.3"
-  test_sequence: 3
-  run_ui: false
-  phase_completed: "Phase 6"
-  current_phase: "Phase 7 - Testing Weather Integration"
+  version: "1.4"
+  test_sequence: 4
+  run_ui: true
+  phase_completed: "Phase 7"
+  current_phase: "Phase 8 - Analytics Dashboard Frontend Testing"
 
 test_plan:
   current_focus:
